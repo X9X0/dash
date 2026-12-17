@@ -49,7 +49,7 @@ setInterval(() => {
   for (const [key, entry] of pingCache) {
     if (now - entry.timestamp > PING_CACHE_TTL) pingCache.delete(key)
   }
-}, 60 * 1000) // Clean every minute
+}, 60 * 1000).unref() // Clean every minute; never keeps the process alive on its own
 
 // Check if a string is an IP address using Node's built-in net module
 function isIPAddress(str: string): boolean {
