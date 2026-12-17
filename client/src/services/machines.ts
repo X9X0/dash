@@ -1,5 +1,5 @@
 import api from './api'
-import type { Machine, MachineType, MachineStatus, MachineCondition, HourEntry, ServiceRecord, MaintenanceRequest, MachineStatusLog, MachineAttachment, UptimeData } from '@/types'
+import type { Machine, MachineType, MachineStatus, MachineCondition, HourEntry, ServiceRecord, MaintenanceRequest, MachineStatusLog, MachineAttachment, UptimeData, MachineEvent, EventLevel, TelemetryKeyIssued } from '@/types'
 
 export interface MachineTimeline {
   serviceRecords: ServiceRecord[]
@@ -96,5 +96,35 @@ export const machineService = {
 
   async deleteAttachment(machineId: string, attachmentId: string): Promise<void> {
     await api.delete(`/machines/${machineId}/attachments/${attachmentId}`)
+  },
+
+  // --- Telemetry & events ---------------------------------------------------
+
+  /** Issue (or rotate) the machine's telemetry key. The plaintext is returned once. */
+  async issueTelemetryKey(id: string): Promise<TelemetryKeyIssued> {
+    const { data } = await api.post<TelemetryKeyIssued>(`/machines/${id}/telemetry-key`)
+    return data
+  },
+
+  async revokeTelemetryKey(id: string): Promise<void> {
+    await api.delete(`/machines/${id}/telemetry-key`)
+  },
+
+  async getEvents(id: string, params?: { level?: EventLevel; limit?: number }): Promise<MachineEvent[]> {
+    const { data } = await api.get<MachineEvent[]>(`/machines/${id}/events`, { params })
+    return data
+  },
+
+  async addEvent(id: string, event: { level: EventLevel; code?: string; message: string }): Promise<MachineEvent> {
+    const { data } = await api.post<MachineEvent>(`/machines/${id}/events`, event)
+    return data
+  },
+}
+
+export const eventService = {
+  /** Recent events across all machines, newest first. */
+  async getRecent(params?: { level?: EventLevel; siteId?: string; limit?: number }): Promise<MachineEvent[]> {
+    const { data } = await api.get<MachineEvent[]>('/events', { params })
+    return data
   },
 }

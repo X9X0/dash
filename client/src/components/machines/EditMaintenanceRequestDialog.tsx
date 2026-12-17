@@ -131,6 +131,7 @@ export function EditMaintenanceRequestDialog({
                     <SelectItem value="repair">Repair</SelectItem>
                     <SelectItem value="upgrade">Upgrade</SelectItem>
                     <SelectItem value="checkout">Checkout</SelectItem>
+                    <SelectItem value="failure">Failure</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Search, Download, Filter, Plus, Pencil, Trash2, Loader2 } from 'lucide-react'
+import { Search, Download, Filter, Plus, Pencil, Trash2, Loader2, Zap } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { Button, Card, CardContent, Input, Badge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/common'
-import { machineService } from '@/services/machines'
+import { machineService, eventService } from '@/services/machines'
+import { LEVEL_META } from '@/components/machines/EventsCard'
 import { useAuthStore } from '@/store/authStore'
 import { useSiteFilter } from '@/store/siteStore'
 import api from '@/services/api'
 import { AddJobDialog } from '@/components/jobs/AddJobDialog'
-import type { ActivityLog, Job, Machine, JobStatus } from '@/types'
+import type { ActivityLog, Job, Machine, JobStatus, MachineEvent, EventLevel } from '@/types'
 
 const jobStatusBadgeVariants: Record<JobStatus, 'default' | 'secondary' | 'success' | 'destructive' | 'warning'> = {
   queued: 'secondary',
@@ -25,10 +26,12 @@ function csvEscape(value: string): string {
 export function Logs() {
   const { user } = useAuthStore()
   const canEdit = user?.role === 'admin' || user?.role === 'operator'
-  const [activeTab, setActiveTab] = useState<'jobs' | 'activity'>('jobs')
+  const [activeTab, setActiveTab] = useState<'jobs' | 'activity' | 'events'>('jobs')
   const { matches: inSite } = useSiteFilter()
   const [jobs, setJobs] = useState<Job[]>([])
   const [activities, setActivities] = useState<ActivityLog[]>([])
+  const [events, setEvents] = useState<MachineEvent[]>([])
+  const [levelFilter, setLevelFilter] = useState<string>('all')
   const [allMachines, setMachines] = useState<Machine[]>([])
   const machines = allMachines.filter((m) => inSite(m.siteId))
   const machineInSite = (machineId: string) => inSite(allMachines.find((m) => m.id === machineId)?.siteId)
@@ -43,14 +46,16 @@ export function Logs() {
     const fetchData = async () => {
       setLoading(true)
       try {
-        const [jobsRes, activitiesRes, machinesData] = await Promise.all([
+        const [jobsRes, activitiesRes, machinesData, eventsData] = await Promise.all([
           api.get<Job[]>('/jobs'),
           api.get<ActivityLog[]>('/activity-logs'),
           machineService.getAll(),
+          eventService.getRecent({ limit: 500 }),
         ])
         setJobs(jobsRes.data)
         setActivities(activitiesRes.data)
         setMachines(machinesData)
+        setEvents(eventsData)
       } catch (error) {
         console.error('Failed to fetch logs:', error)
       } finally {
@@ -79,14 +84,39 @@ export function Logs() {
     return matchesSearch && matchesMachine && machineInSite(activity.machineId)
   })
 
+  const filteredEvents = events.filter((event) => {
+    const q = searchQuery.toLowerCase()
+    const matchesSearch =
+      event.message.toLowerCase().includes(q) ||
+      (event.code ?? '').toLowerCase().includes(q) ||
+      (event.machine?.name ?? '').toLowerCase().includes(q)
+    const matchesMachine = machineFilter === 'all' || event.machineId === machineFilter
+    const matchesLevel = levelFilter === 'all' || event.level === levelFilter
+    return matchesSearch && matchesMachine && matchesLevel && machineInSite(event.machineId)
+  })
+
   const exportToCSV = () => {
-    const data = activeTab === 'jobs' ? filteredJobs : filteredActivities
+    const data = activeTab === 'jobs' ? filteredJobs : activeTab === 'activity' ? filteredActivities : filteredEvents
     const headers =
       activeTab === 'jobs'
         ? ['Name', 'Machine', 'User', 'Status', 'Start Time', 'End Time']
-        : ['Action', 'Machine', 'User', 'Details', 'Timestamp']
+        : activeTab === 'activity'
+          ? ['Action', 'Machine', 'User', 'Details', 'Timestamp']
+          : ['Level', 'Code', 'Machine', 'Message', 'Source', 'Ticket', 'Timestamp']
 
     const rows = data.map((item) => {
+      if (activeTab === 'events') {
+        const event = item as MachineEvent
+        return [
+          event.level,
+          event.code || '',
+          event.machine?.name || '',
+          event.message,
+          event.source === 'manual' && event.user ? `${event.user.name}` : event.source,
+          event.maintenanceRequest?.id || '',
+          format(parseISO(event.createdAt), 'yyyy-MM-dd HH:mm:ss'),
+        ]
+      }
       if (activeTab === 'jobs') {
         const job = item as Job
         return [
@@ -187,6 +217,17 @@ export function Logs() {
         >
           Activity ({activities.length})
         </button>
+        <button
+          onClick={() => setActiveTab('events')}
+          className={`flex items-center gap-1.5 px-4 py-2 border-b-2 transition-colors ${
+            activeTab === 'events'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Zap className="h-3.5 w-3.5" />
+          Events ({events.length})
+        </button>
       </div>
 
       {/* Filters */}
@@ -236,7 +277,82 @@ export function Logs() {
       </Card>
 
       {/* Content */}
-      {activeTab === 'jobs' ? (
+      {activeTab === 'events' ? (
+        <Card>
+          <CardContent className="p-0">
+            <div className="flex flex-wrap items-center gap-2 border-b p-3">
+              <Select value={levelFilter} onValueChange={setLevelFilter}>
+                <SelectTrigger className="w-[160px]">
+                  <SelectValue placeholder="Level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All levels</SelectItem>
+                  {(Object.keys(LEVEL_META) as EventLevel[]).map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {LEVEL_META[l].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Faults reported by telemetry and notes logged by operators. Error and critical events open failure tickets.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="border-b bg-muted/50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-sm font-medium">Level</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium">Machine</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium">Event</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium">Source</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium">Ticket</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredEvents.map((event) => (
+                    <tr key={event.id} className="border-b last:border-0">
+                      <td className="px-4 py-3">
+                        <Badge variant={LEVEL_META[event.level].variant} className="gap-1">
+                          {LEVEL_META[event.level].label}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-sm">{event.machine?.name}</td>
+                      <td className="px-4 py-3 text-sm max-w-[360px]">
+                        {event.code && <code className="mr-1 rounded bg-muted px-1 text-xs">{event.code}</code>}
+                        <span className="break-words">{event.message}</span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">
+                        {event.source === 'manual' && event.user ? event.user.name : event.source}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        {event.maintenanceRequest && (
+                          <a href={`/maintenance/${event.maintenanceRequest.id}`} className="text-primary hover:underline">
+                            {event.maintenanceRequest.status.replace('_', ' ')}
+                          </a>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">
+                        {format(parseISO(event.createdAt), 'MMM d, h:mm:ss a')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filteredEvents.length === 0 && (
+              loading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-8">No events recorded</p>
+              )
+            )}
+          </CardContent>
+        </Card>
+      ) : activeTab === 'jobs' ? (
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">

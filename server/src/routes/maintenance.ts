@@ -11,14 +11,14 @@ const router = Router()
 
 const createMaintenanceSchema = z.object({
   machineId: z.string().min(1),
-  type: z.enum(['damage', 'repair', 'upgrade', 'checkout']),
+  type: z.enum(['damage', 'repair', 'upgrade', 'checkout', 'failure']),
   priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
   description: z.string().min(1),
   status: z.enum(['submitted', 'in_progress', 'resolved']).optional(),
 })
 
 const updateMaintenanceSchema = z.object({
-  type: z.enum(['damage', 'repair', 'upgrade', 'checkout']).optional(),
+  type: z.enum(['damage', 'repair', 'upgrade', 'checkout', 'failure']).optional(),
   priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),
   description: z.string().optional(),
   status: z.enum(['submitted', 'in_progress', 'resolved']).optional(),

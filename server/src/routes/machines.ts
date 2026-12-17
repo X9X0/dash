@@ -11,6 +11,8 @@ import { round2 } from '../lib/hours.js'
 import { pingHost, isSafeHostTarget } from '../lib/ping.js'
 import { isForeignKeyError, isNotFoundError, parseDate } from '../lib/errors.js'
 import { UPLOAD_REF, parseAttachmentList, parseRefList, removeUploadedFiles, requestUploads } from '../lib/files.js'
+import { generateTelemetryKey } from '../lib/telemetryKeys.js'
+import { EVENT_LEVELS, eventInclude, recordMachineEvents, serializeEvent } from '../lib/events.js'
 
 // External commands are run with execFile (argument array, no shell) and only
 // ever receive targets that passed isSafeHostTarget(). Hostnames here can come
@@ -384,7 +386,28 @@ const createMachineSchema = z.object({
   alertAdmins: z.boolean().optional(),
   alertClaimer: z.boolean().optional(),
   siteId: z.string().nullable().optional(),
+  telemetryTimeoutMinutes: z.number().int().min(1).max(10080).optional(),
+  autoTicketOnFailure: z.boolean().optional(),
 })
+
+const manualEventSchema = z.object({
+  level: z.enum(EVENT_LEVELS),
+  code: z.string().trim().max(64).optional().nullable(),
+  message: z.string().trim().min(1).max(2000),
+})
+
+/** Latest telemetry snapshot is stored as JSON text; hand clients the object. */
+function parseTelemetry<T extends { telemetry: string | null }>(machine: T): Omit<T, 'telemetry'> & { telemetry: unknown } {
+  let telemetry: unknown = null
+  if (machine.telemetry) {
+    try {
+      telemetry = JSON.parse(machine.telemetry)
+    } catch {
+      telemetry = null
+    }
+  }
+  return { ...machine, telemetry }
+}
 
 const updateMachineSchema = createMachineSchema.partial()
 
@@ -509,7 +532,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
       return res.status(404).json({ error: 'Machine not found' })
     }
 
-    res.json(machine)
+    res.json(parseTelemetry(machine))
   } catch (error) {
     console.error('Get machine error:', error)
     res.status(500).json({ error: 'Failed to get machine' })
@@ -544,6 +567,8 @@ router.post('/', authenticate, requireAdmin, async (req: AuthRequest, res) => {
         alertAdmins: data.alertAdmins ?? false,
         alertClaimer: data.alertClaimer ?? false,
         siteId: data.siteId ?? null,
+        telemetryTimeoutMinutes: data.telemetryTimeoutMinutes ?? 10,
+        autoTicketOnFailure: data.autoTicketOnFailure ?? true,
       },
       include: {
         type: true,
@@ -640,6 +665,81 @@ router.patch('/:id', authenticate, requireAdmin, async (req: AuthRequest, res) =
 })
 
 // Update machine status
+// --- Telemetry key (admin) -------------------------------------------------
+// Issue (or rotate) the key a robot uses to report in. The plaintext is
+// returned exactly once; only its hash is stored.
+router.post('/:id/telemetry-key', authenticate, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string
+    const { key, hash, prefix } = generateTelemetryKey()
+    const machine = await prisma.machine.update({
+      where: { id },
+      data: { telemetryKeyHash: hash, telemetryKeyPrefix: prefix },
+      select: { id: true, name: true, telemetryKeyPrefix: true },
+    })
+    await prisma.activityLog.create({
+      data: { machineId: id, userId: req.user!.id, action: 'telemetry_key_issued', details: `Telemetry key ${prefix}… issued` },
+    })
+    res.status(201).json({ key, prefix: machine.telemetryKeyPrefix, machineId: machine.id, machineName: machine.name })
+  } catch (error) {
+    if (isNotFoundError(error)) return res.status(404).json({ error: 'Machine not found' })
+    console.error('Issue telemetry key error:', error)
+    res.status(500).json({ error: 'Failed to issue telemetry key' })
+  }
+})
+
+router.delete('/:id/telemetry-key', authenticate, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string
+    await prisma.machine.update({ where: { id }, data: { telemetryKeyHash: null, telemetryKeyPrefix: null } })
+    await prisma.activityLog.create({
+      data: { machineId: id, userId: req.user!.id, action: 'telemetry_key_revoked', details: 'Telemetry key revoked' },
+    })
+    res.json({ success: true })
+  } catch (error) {
+    if (isNotFoundError(error)) return res.status(404).json({ error: 'Machine not found' })
+    console.error('Revoke telemetry key error:', error)
+    res.status(500).json({ error: 'Failed to revoke telemetry key' })
+  }
+})
+
+// --- Machine events ----------------------------------------------------------
+router.get('/:id/events', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string
+    const level = typeof req.query.level === 'string' && (EVENT_LEVELS as readonly string[]).includes(req.query.level) ? req.query.level : undefined
+    const limit = Math.min(500, Math.max(1, parseInt(String(req.query.limit ?? '100'), 10) || 100))
+    const events = await prisma.machineEvent.findMany({
+      where: { machineId: id, ...(level ? { level } : {}) },
+      include: eventInclude,
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    })
+    res.json(events.map(serializeEvent))
+  } catch (error) {
+    console.error('Get machine events error:', error)
+    res.status(500).json({ error: 'Failed to get events' })
+  }
+})
+
+// Operators log what they saw ("fell over at the entrance", "arm fault E12").
+// Error/critical levels follow the same policy as telemetry faults.
+router.post('/:id/events', authenticate, requireOperator, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string
+    const data = manualEventSchema.parse(req.body)
+    const machine = await prisma.machine.findUnique({ where: { id }, select: { id: true, name: true, autoTicketOnFailure: true } })
+    if (!machine) return res.status(404).json({ error: 'Machine not found' })
+
+    const [event] = await recordMachineEvents(machine, [data], { source: 'manual', userId: req.user!.id, io: req.app.get('io') })
+    res.status(201).json(event)
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: error.issues[0].message })
+    console.error('Log machine event error:', error)
+    res.status(500).json({ error: 'Failed to log event' })
+  }
+})
+
 // Move a machine to another site (or to none). Operators may do this because
 // moving equipment is day-to-day site work; the move is recorded in the
 // activity log with both site names.

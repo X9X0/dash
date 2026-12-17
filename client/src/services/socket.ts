@@ -30,6 +30,12 @@ interface MachineUptimeEvent {
   timestamp: string
 }
 
+/** Fields a telemetry report changed; always carries machineId and lastTelemetryAt. */
+interface MachineTelemetryEvent extends Partial<Machine> {
+  machineId: string
+  lastTelemetryAt: string
+}
+
 const AUTH_ERROR_MESSAGES = new Set(['Invalid token', 'Authentication required'])
 
 let socket: Socket | null = null
@@ -94,6 +100,10 @@ export function initSocket() {
       isOnline: data.isOnline,
       ...(data.isOnline ? { lastOnlineAt: data.timestamp } : { lastOfflineAt: data.timestamp }),
     })
+  })
+
+  s.on('machine:telemetry', ({ machineId, ...changed }: MachineTelemetryEvent) => {
+    useMachineStore.getState().updateMachine(machineId, changed)
   })
 
   s.on('notification', (notification: Notification) => {

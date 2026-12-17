@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Navigate } from 'react-router-dom'
-import { ArrowLeft, Loader2, Save, Clock, Network, Plus, X, Wifi, Bell } from 'lucide-react'
+import { ArrowLeft, Loader2, Save, Clock, Network, Plus, X, Wifi, Bell, Activity } from 'lucide-react'
 import {
   Button,
   Card,
@@ -58,6 +58,8 @@ export function MachineEdit() {
     alertEmails: '',
     alertAdmins: false,
     alertClaimer: false,
+    telemetryTimeoutMinutes: 10,
+    autoTicketOnFailure: true,
   })
 
   // IP management state
@@ -110,6 +112,8 @@ export function MachineEdit() {
           alertEmails: machineData.alertEmails || '',
           alertAdmins: machineData.alertAdmins || false,
           alertClaimer: machineData.alertClaimer || false,
+          telemetryTimeoutMinutes: machineData.telemetryTimeoutMinutes ?? 10,
+          autoTicketOnFailure: machineData.autoTicketOnFailure ?? true,
         })
       } catch (error) {
         if (cancelled) return
@@ -158,6 +162,8 @@ export function MachineEdit() {
         alertEmails: formData.alertEmails.trim() || null,
         alertAdmins: formData.alertAdmins,
         alertClaimer: formData.alertClaimer,
+        telemetryTimeoutMinutes: Number(formData.telemetryTimeoutMinutes) || 10,
+        autoTicketOnFailure: formData.autoTicketOnFailure,
       })
 
       updateMachine(id, updatedMachine)
@@ -492,6 +498,45 @@ export function MachineEdit() {
                   Add at least one IP address above for auto hour tracking to work.
                 </div>
               )}
+            </div>
+
+            {/* Telemetry Section */}
+            <div className="border-t pt-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-muted-foreground" />
+                <Label className="text-base font-medium">Telemetry</Label>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Applies when this machine reports in with a telemetry key (issued on the machine page).
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="telemetryTimeoutMinutes">Offline after silence (minutes)</Label>
+                  <Input
+                    id="telemetryTimeoutMinutes"
+                    type="number"
+                    min="1"
+                    max="10080"
+                    step="1"
+                    value={formData.telemetryTimeoutMinutes}
+                    onChange={(e) => setFormData({ ...formData, telemetryTimeoutMinutes: Number(e.target.value) })}
+                  />
+                  <p className="text-xs text-muted-foreground">No report for this long marks the machine offline.</p>
+                </div>
+                <div className="flex items-start justify-between gap-4 pt-1">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="autoTicketOnFailure">Open ticket on failure</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Error and critical events open a failure maintenance request (one per fault code per day). Admins are notified either way.
+                    </p>
+                  </div>
+                  <Switch
+                    id="autoTicketOnFailure"
+                    checked={formData.autoTicketOnFailure}
+                    onCheckedChange={(checked) => setFormData({ ...formData, autoTicketOnFailure: checked })}
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Uptime Monitoring & Offline Alerts Section */}

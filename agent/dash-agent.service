@@ -1,0 +1,23 @@
+# systemd unit for dash-agent. Installed by agent/install.sh to
+# /etc/systemd/system/dash-agent.service; configuration lives in
+# /etc/dash-agent.conf (DASH_URL, DASH_KEY, DASH_INTERVAL, DASH_TRACK_HOURS).
+[Unit]
+Description=Dash telemetry agent
+Documentation=https://github.com/X9X0/dash/blob/master/docs/TELEMETRY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/dash-agent.py run
+Restart=always
+RestartSec=15
+# Reads /proc and /sys only; no privileges needed.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

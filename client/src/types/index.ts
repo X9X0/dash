@@ -85,6 +85,13 @@ export interface Machine {
   claimExpiresAt: string | null
   siteId: string | null
   site?: { id: string; name: string } | null
+  /** Telemetry: only the key prefix is ever exposed. */
+  telemetryKeyPrefix?: string | null
+  lastTelemetryAt?: string | null
+  telemetry?: Record<string, unknown> | null
+  telemetryAgent?: string | null
+  telemetryTimeoutMinutes?: number
+  autoTicketOnFailure?: boolean
   createdAt: string
   ips?: MachineIP[]
   customFields?: MachineCustomField[]
@@ -163,7 +170,7 @@ export interface ActivityLog {
 }
 
 export type MaintenancePriority = 'low' | 'medium' | 'high' | 'critical'
-export type MaintenanceType = 'damage' | 'repair' | 'upgrade' | 'checkout'
+export type MaintenanceType = 'damage' | 'repair' | 'upgrade' | 'checkout' | 'failure'
 export type MaintenanceStatus = 'submitted' | 'in_progress' | 'resolved'
 
 export interface MaintenanceUpdate {
@@ -237,6 +244,32 @@ export interface MachineStatusLog {
   condition?: string | null
   source: string
   timestamp: string
+}
+
+export type EventLevel = 'info' | 'warning' | 'error' | 'critical'
+export type EventSource = 'telemetry' | 'manual' | 'system'
+
+export interface MachineEvent {
+  id: string
+  machineId: string
+  machine?: { id: string; name: string; siteId: string | null }
+  level: EventLevel
+  code: string | null
+  message: string
+  source: EventSource
+  data: unknown
+  userId: string | null
+  user?: { id: string; name: string } | null
+  maintenanceRequestId: string | null
+  maintenanceRequest?: { id: string; status: string; priority: string } | null
+  createdAt: string
+}
+
+export interface TelemetryKeyIssued {
+  key: string
+  prefix: string
+  machineId: string
+  machineName: string
 }
 
 export interface Notification {

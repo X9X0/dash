@@ -26,6 +26,7 @@ model User {
   claimedMachines     Machine[]           @relation("MachineClaims")
   attachments         MachineAttachment[]
   machineStatusLogs   MachineStatusLog[]
+  machineEvents       MachineEvent[]
   feedback            Feedback[]          @relation("FeedbackAuthor")
   forwardedFeedback   Feedback[]          @relation("FeedbackForwarder")
 
@@ -96,6 +97,17 @@ model Machine {
   claimedAt        DateTime? @map("claimed_at")
   claimExpiresAt   DateTime? @map("claim_expires_at")
   siteId           String?   @map("site_id")
+
+  // Telemetry: the machine (or an agent on it) reports in with a per-machine
+  // key. Only a hash of the key is stored; the prefix is for display.
+  telemetryKeyHash        String?   @unique @map("telemetry_key_hash")
+  telemetryKeyPrefix      String?   @map("telemetry_key_prefix")
+  lastTelemetryAt         DateTime? @map("last_telemetry_at")
+  telemetry               String?   // JSON: latest metrics snapshot as reported
+  telemetryAgent          String?   @map("telemetry_agent") // e.g. "dash-agent/1.0"
+  telemetryTimeoutMinutes Int       @default(10) @map("telemetry_timeout_minutes") // no report for this long = offline
+  autoTicketOnFailure     Boolean   @default(true) @map("auto_ticket_on_failure") // error/critical events open a maintenance request
+
   createdAt        DateTime  @default(now()) @map("created_at")
 
   type         MachineType          @relation(fields: [typeId], references: [id])
@@ -112,6 +124,7 @@ model Machine {
   serviceRecords ServiceRecord[]
   hourEntries  HourEntry[]
   attachments  MachineAttachment[]
+  events       MachineEvent[]
 
   @@map("machines")
 }
@@ -217,8 +230,8 @@ model ActivityLog {
 model MaintenanceRequest {
   id          String    @id @default(cuid())
   machineId   String    @map("machine_id")
-  userId      String    @map("user_id")
-  type        String    // damage, repair, upgrade, checkout
+  userId      String?   @map("user_id") // null when opened automatically from a telemetry event
+  type        String    // damage, repair, upgrade, checkout, failure
   priority    String    @default("medium") // low, medium, high, critical
   description String
   status      String    @default("submitted") // submitted, in_progress, resolved
@@ -227,10 +240,35 @@ model MaintenanceRequest {
   resolvedAt  DateTime? @map("resolved_at")
 
   machine Machine              @relation(fields: [machineId], references: [id], onDelete: Cascade)
-  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   updates MaintenanceUpdate[]
+  events  MachineEvent[]
 
   @@map("maintenance_requests")
+}
+
+// Something that happened on a machine: a fault code from telemetry, an
+// operator's note that it fell over, a system notice. Error and critical
+// events notify admins and (per machine) open a maintenance request.
+model MachineEvent {
+  id                   String   @id @default(cuid())
+  machineId            String   @map("machine_id")
+  level                String   // info, warning, error, critical
+  code                 String?  // short machine-readable identifier, e.g. E42, MOTOR_OVERTEMP
+  message              String
+  source               String   @default("telemetry") // telemetry, manual, system
+  data                 String?  // JSON payload as reported
+  userId               String?  @map("user_id") // who logged it, for manual events
+  maintenanceRequestId String?  @map("maintenance_request_id") // ticket opened for it, if any
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  machine            Machine             @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  maintenanceRequest MaintenanceRequest? @relation(fields: [maintenanceRequestId], references: [id], onDelete: SetNull)
+
+  @@index([machineId, createdAt])
+  @@index([level, createdAt])
+  @@map("machine_events")
 }
 
 model MaintenanceUpdate {

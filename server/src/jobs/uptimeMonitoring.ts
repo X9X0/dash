@@ -79,6 +79,52 @@ async function handleOfflineTransition(machine: {
   await sendMail({ to: recipients, subject, text })
 }
 
+/** True when the machine reported in within its telemetry timeout. */
+export function hasFreshTelemetry(machine: { lastTelemetryAt: Date | null; telemetryTimeoutMinutes: number }, now = new Date()): boolean {
+  if (!machine.lastTelemetryAt) return false
+  return now.getTime() - new Date(machine.lastTelemetryAt).getTime() <= machine.telemetryTimeoutMinutes * 60 * 1000
+}
+
+/**
+ * Machines that report telemetry are online while reports keep coming and go
+ * offline when they stop, whether or not ping monitoring is enabled for them.
+ * Exported so tests can drive it directly.
+ */
+export async function checkTelemetryStaleness(now = new Date()): Promise<void> {
+  const candidates = await prisma.machine.findMany({
+    where: { lastTelemetryAt: { not: null }, isOnline: true },
+    select: {
+      id: true,
+      name: true,
+      lastTelemetryAt: true,
+      telemetryTimeoutMinutes: true,
+      lastOnlineAt: true,
+      alertOnOffline: true,
+      alertEmails: true,
+      alertAdmins: true,
+      alertClaimer: true,
+      claimedById: true,
+      ips: { select: { id: true } },
+      monitorUptime: true,
+    },
+  })
+
+  for (const machine of candidates) {
+    if (hasFreshTelemetry(machine, now)) continue
+    // Ping-monitored machines with an address are judged by the ping check instead.
+    if (machine.monitorUptime && machine.ips.length > 0) continue
+
+    const durationSeconds = machine.lastOnlineAt
+      ? Math.max(0, Math.round((now.getTime() - new Date(machine.lastOnlineAt).getTime()) / 1000))
+      : null
+    await prisma.machine.update({ where: { id: machine.id }, data: { isOnline: false, lastOfflineAt: now } })
+    await prisma.uptimeEvent.create({ data: { machineId: machine.id, status: 'offline', durationSeconds } })
+    io?.emit('machine:uptime', { machineId: machine.id, isOnline: false, timestamp: now.toISOString() })
+    console.log(`[UptimeMonitoring] ${machine.name}: OFFLINE (telemetry silent for ${machine.telemetryTimeoutMinutes} min)`)
+    await handleOfflineTransition(machine, now)
+  }
+}
+
 async function checkMachines(): Promise<void> {
   if (isRunning) {
     console.log('[UptimeMonitoring] Previous check still running, skipping...')
@@ -89,6 +135,8 @@ async function checkMachines(): Promise<void> {
   const now = new Date()
 
   try {
+    await checkTelemetryStaleness(now)
+
     const machines = await prisma.machine.findMany({
       where: { monitorUptime: true },
       include: { ips: { orderBy: { id: 'asc' } } },
@@ -109,8 +157,12 @@ async function checkMachines(): Promise<void> {
 
     console.log(`[UptimeMonitoring] Checking ${due.length} machine(s)...`)
 
-    // Ping everything that is due a few at a time, then apply the results in order.
-    const reachability = await mapConcurrent(due, PING_CONCURRENCY, (m) => pingHost(m.ips[0].ipAddress))
+    // Ping everything that is due a few at a time, then apply the results in
+    // order. A machine that reported telemetry within its timeout counts as
+    // reachable without a ping (robots often sit behind NAT or firewalls).
+    const reachability = await mapConcurrent(due, PING_CONCURRENCY, (m) =>
+      hasFreshTelemetry(m, now) ? Promise.resolve(true) : pingHost(m.ips[0].ipAddress)
+    )
 
     for (const [index, machine] of due.entries()) {
       const isReachable = reachability[index]

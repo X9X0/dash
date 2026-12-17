@@ -67,6 +67,8 @@ import type { BamBuddyPrinterStatus, BamBuddyPrintLogEntry, BamBuddyConfig, BamB
 import { AddHoursDialog } from '@/components/machines/AddHoursDialog'
 import { AddServiceRecordDialog } from '@/components/machines/AddServiceRecordDialog'
 import { CustomFieldsCard } from '@/components/machines/CustomFieldsCard'
+import { TelemetryCard } from '@/components/machines/TelemetryCard'
+import { EventsCard } from '@/components/machines/EventsCard'
 import { MaintenanceRequestDialog } from '@/components/machines/MaintenanceRequestDialog'
 import { EditMaintenanceRequestDialog } from '@/components/machines/EditMaintenanceRequestDialog'
 import type { Machine, MachineIP, MachineStatus, MachineCondition, ServiceRecord, MachineStatusLog, MaintenanceRequest, MachineAttachment, UptimeData } from '@/types'
@@ -1066,6 +1068,16 @@ export function MachineDetail() {
             )}
           </CardContent>
         </Card>
+
+        {/* Telemetry */}
+        <TelemetryCard
+          machine={machine}
+          isAdmin={isAdmin}
+          onKeyChanged={(prefix) => setMachine((prev) => (prev ? { ...prev, telemetryKeyPrefix: prefix } : null))}
+        />
+
+        {/* Events (faults and notes) */}
+        <EventsCard machineId={machine.id} isOperator={isOperator} refreshKey={machine.lastTelemetryAt ? Date.parse(machine.lastTelemetryAt) : 0} />
 
         {/* Network/IP Info */}
         <Card>
