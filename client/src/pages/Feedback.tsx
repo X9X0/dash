@@ -29,6 +29,7 @@ import {
 } from '@/components/common'
 import { feedbackService } from '@/services/feedback'
 import { systemService } from '@/services/system'
+import { FeedbackDestinationCard } from '@/components/feedback/FeedbackDestinationCard'
 import { useAuthStore } from '@/store/authStore'
 import type { Feedback as FeedbackItem, FeedbackStatus, FeedbackType, ForwardPreview, VersionInfo } from '@/types'
 
@@ -128,6 +129,8 @@ export function Feedback() {
           New request
         </Button>
       </div>
+
+      {isAdmin && <FeedbackDestinationCard />}
 
       {isAdmin && (
         <Card>

@@ -430,3 +430,103 @@ export interface ApiToken {
 export interface ApiTokenCreated extends ApiToken {
   token: string
 }
+
+// --- Instance settings ------------------------------------------------------
+
+export type FeedbackDestinationMode = 'upstream' | 'custom' | 'local'
+
+export interface FeedbackDestinationSettings {
+  mode: FeedbackDestinationMode
+  repo: string
+  defaultRepo: string
+  envRepo?: string | null
+  tokenConfigured: boolean
+}
+
+// --- Fleet sharing (reporter) -------------------------------------------------
+
+export interface FleetSharingStatus {
+  lastAttemptAt: string | null
+  lastSuccessAt: string | null
+  lastError: string | null
+  lastStatusCode: number | null
+}
+
+export interface FleetSharingSettings {
+  enabled: boolean
+  hubUrl: string
+  instanceName: string
+  includeMachines: boolean
+  intervalMinutes: number
+  tokenSet: boolean
+  tokenPreview: string
+  status: FleetSharingStatus
+}
+
+export interface FleetReportMachine {
+  id: string
+  name: string
+  type: string | null
+  category: string | null
+  model: string
+  site: string | null
+  status: string
+  condition: string
+  isOnline: boolean | null
+  hourMeter: number
+  lastOnlineAt: string | null
+  lastTelemetryAt: string | null
+  openMaintenance: number
+}
+
+export interface FleetReportSummary {
+  machines: number
+  byStatus: Record<string, number>
+  byCondition: Record<string, number>
+  online: number
+  offline: number
+  unknown: number
+  openMaintenance: { total: number; byPriority: Record<string, number> }
+  failuresLast7Days: number
+}
+
+export interface FleetReport {
+  schema: number
+  instance: { name: string; version: string; commit: string | null; reportedAt: string; sites: Array<{ id: string; name: string }> }
+  summary: FleetReportSummary
+  machines?: FleetReportMachine[]
+}
+
+export interface FleetSendResult {
+  ok: boolean
+  statusCode: number | null
+  error: string | null
+  sentAt: string
+}
+
+// --- Hub (receiving) ----------------------------------------------------------
+
+export interface FleetInstance {
+  id: string
+  name: string
+  tokenPrefix: string
+  enabled: boolean
+  notes: string | null
+  reportedName: string | null
+  lastSeenAt: string | null
+  lastReportVersion: string | null
+  createdAt: string
+  createdBy?: { id: string; name: string } | null
+  summary: FleetReportSummary | null
+  sites: Array<{ id: string; name: string }> | null
+  machineCount: number | null
+}
+
+export interface FleetInstanceDetail extends Omit<FleetInstance, 'summary' | 'sites' | 'machineCount'> {
+  report: FleetReport | null
+}
+
+/** Returned on registration and token rotation: the plaintext token, shown once. */
+export interface FleetInstanceWithToken extends FleetInstance {
+  token: string
+}

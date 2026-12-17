@@ -13,15 +13,7 @@ import { versionLabel } from './version.js'
  *    stores the resulting URL on the feedback item.
  */
 
-export const DEFAULT_UPSTREAM_REPO = 'X9X0/dash'
-const REPO_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-
-export function upstreamRepo(): string {
-  const configured = process.env.UPSTREAM_REPO?.trim()
-  if (configured && REPO_PATTERN.test(configured)) return configured
-  if (configured) console.warn(`[Upstream] Ignoring invalid UPSTREAM_REPO "${configured}"; using ${DEFAULT_UPSTREAM_REPO}`)
-  return DEFAULT_UPSTREAM_REPO
-}
+export { DEFAULT_UPSTREAM_REPO, getFeedbackDestination } from './settings.js'
 
 export type UpstreamMode = 'api' | 'manual'
 

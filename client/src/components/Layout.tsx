@@ -19,6 +19,7 @@ import {
   ExternalLink,
   MessageSquarePlus,
   Building2,
+  Globe,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './common'
@@ -49,6 +50,7 @@ const navItems: NavItem[] = [
   { label: 'Feedback', href: '/feedback', icon: <MessageSquarePlus className="h-5 w-5" /> },
   { label: 'Users', href: '/users', icon: <Users className="h-5 w-5" />, roles: ['admin'] },
   { label: 'Sites', href: '/sites', icon: <Building2 className="h-5 w-5" />, roles: ['admin'] },
+  { label: 'Fleet', href: '/fleet', icon: <Globe className="h-5 w-5" />, roles: ['admin'] },
   { label: 'Machine Types', href: '/machine-types', icon: <Cpu className="h-5 w-5" />, roles: ['admin'] },
 ]
 

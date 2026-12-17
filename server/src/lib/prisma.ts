@@ -7,5 +7,5 @@ import { PrismaClient } from '@prisma/client'
 // `omit` keeps the telemetry key hash out of every machine result by default,
 // so no route can leak it by accident. Lookups by hash still work in `where`.
 export const prisma = new PrismaClient({
-  omit: { machine: { telemetryKeyHash: true }, apiToken: { tokenHash: true } },
+  omit: { machine: { telemetryKeyHash: true }, apiToken: { tokenHash: true }, fleetInstance: { tokenHash: true } },
 })

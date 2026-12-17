@@ -24,6 +24,9 @@ import { feedbackRouter } from './routes/feedback.js'
 import { sitesRouter } from './routes/sites.js'
 import { telemetryRouter } from './routes/telemetry.js'
 import { eventsRouter } from './routes/events.js'
+import { settingsRouter } from './routes/settings.js'
+import { fleetRouter } from './routes/fleet.js'
+import { hubRouter } from './routes/hub.js'
 import { setupSocket } from './socket/index.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -107,6 +110,9 @@ export function createApp(): DashApp {
   app.use('/api/sites', sitesRouter)
   app.use('/api/telemetry', telemetryRouter)
   app.use('/api/events', eventsRouter)
+  app.use('/api/settings', settingsRouter)
+  app.use('/api/fleet', fleetRouter)
+  app.use('/api/hub', hubRouter)
 
   // Health check
   app.get('/api/health', (req, res) => {

@@ -14,7 +14,7 @@ import {
   parseContext,
   TYPE_LABELS,
   upstreamMode,
-  upstreamRepo,
+  getFeedbackDestination,
 } from '../lib/upstream.js'
 
 /**
@@ -253,12 +253,17 @@ router.get('/:id/forward-preview', authenticate, requireAdmin, async (req: AuthR
     const row = await prisma.feedback.findUnique({ where: { id } })
     if (!row) return res.status(404).json({ error: 'Feedback not found' })
 
+    const destination = await getFeedbackDestination()
+    if (destination.mode === 'local') {
+      return res.status(400).json({ error: 'Forwarding is turned off on this instance (Feedback settings)', destination: 'local' })
+    }
     const version = await getVersionInfo()
     const issue = buildIssue(row, version)
-    const repo = upstreamRepo()
+    const repo = destination.repo
     const labels = issueLabels(row.type)
     res.json({
       repo,
+      destination: destination.mode,
       mode: upstreamMode(),
       labels,
       title: issue.title,
@@ -285,11 +290,15 @@ router.post('/:id/forward', authenticate, requireAdmin, async (req: AuthRequest,
       return res.status(409).json({ error: 'Already forwarded', upstreamUrl: row.upstreamUrl })
     }
 
+    const destination = await getFeedbackDestination()
+    if (destination.mode === 'local') {
+      return res.status(400).json({ error: 'Forwarding is turned off on this instance (Feedback settings)', destination: 'local' })
+    }
     const version = await getVersionInfo()
     const defaults = buildIssue(row, version)
     const title = overrides.title ?? defaults.title
     const body = overrides.body ?? defaults.body
-    const repo = upstreamRepo()
+    const repo = destination.repo
     const labels = issueLabels(row.type)
 
     if (upstreamMode() === 'manual') {

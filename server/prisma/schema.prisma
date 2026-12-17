@@ -28,6 +28,7 @@ model User {
   machineStatusLogs   MachineStatusLog[]
   machineEvents       MachineEvent[]
   apiTokens           ApiToken[]
+  fleetInstances      FleetInstance[]
   feedback            Feedback[]          @relation("FeedbackAuthor")
   forwardedFeedback   Feedback[]          @relation("FeedbackForwarder")
 
@@ -392,4 +393,36 @@ model ApiToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("api_tokens")
+}
+
+// Admin-editable instance configuration (JSON values), e.g. where forwarded
+// feedback goes and whether this instance shares fleet state with a hub.
+model InstanceSetting {
+  key       String   @id
+  value     String   // JSON
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("instance_settings")
+}
+
+// Hub side: a remote Dash instance (a customer's deployment) that has opted
+// in to report its fleet state here. Only what that instance chooses to send
+// is stored; it can stop at any time.
+model FleetInstance {
+  id                String    @id @default(cuid())
+  name              String
+  tokenHash         String    @unique @map("token_hash")
+  tokenPrefix       String    @map("token_prefix")
+  enabled           Boolean   @default(true)
+  notes             String?
+  reportedName      String?   @map("reported_name") // name the instance calls itself
+  lastSeenAt        DateTime? @map("last_seen_at")
+  lastReport        String?   @map("last_report") // JSON, latest report as received
+  lastReportVersion String?   @map("last_report_version")
+  createdById       String?   @map("created_by_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("fleet_instances")
 }

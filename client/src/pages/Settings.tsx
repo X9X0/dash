@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, User as UserIcon, Lock, Save, Server, KeyRound } from 'lucide-react'
+import { Loader2, User as UserIcon, Lock, Save, Server, KeyRound, Radio } from 'lucide-react'
 import {
   Button,
   Card,
@@ -14,9 +14,10 @@ import { useAuthStore } from '@/store/authStore'
 import api from '@/services/api'
 import { SystemUpdates } from '@/components/settings/SystemUpdates'
 import { ApiTokens } from '@/components/settings/ApiTokens'
+import { FleetSharing } from '@/components/settings/FleetSharing'
 import type { User } from '@/types'
 
-type SettingsTab = 'profile' | 'password' | 'tokens' | 'system'
+type SettingsTab = 'profile' | 'password' | 'tokens' | 'sharing' | 'system'
 
 export function Settings() {
   const { user, setUser } = useAuthStore()
@@ -25,6 +26,7 @@ export function Settings() {
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
     const tab = new URLSearchParams(window.location.search).get('tab')
     if (tab === 'system' && isAdmin) return 'system'
+    if (tab === 'sharing' && isAdmin) return 'sharing'
     if (tab === 'tokens') return 'tokens'
     return 'profile'
   })
@@ -72,6 +74,19 @@ export function Settings() {
         </button>
         {isAdmin && (
           <button
+            onClick={() => setActiveTab('sharing')}
+            className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${
+              activeTab === 'sharing'
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Radio className="h-4 w-4" />
+            Sharing
+          </button>
+        )}
+        {isAdmin && (
+          <button
             onClick={() => setActiveTab('system')}
             className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${
               activeTab === 'system'
@@ -88,6 +103,7 @@ export function Settings() {
       {activeTab === 'profile' && user && <ProfileSettings user={user} onUpdate={setUser} />}
       {activeTab === 'password' && user && <PasswordSettings userId={user.id} />}
       {activeTab === 'tokens' && <ApiTokens />}
+      {activeTab === 'sharing' && isAdmin && <FleetSharing />}
       {activeTab === 'system' && isAdmin && <SystemUpdates />}
     </div>
   )

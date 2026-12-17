@@ -9,6 +9,7 @@ import { startAutoHourTracking, stopAutoHourTracking } from './jobs/autoHourTrac
 import { startClaimExpiry, stopClaimExpiry } from './jobs/claimExpiry.js'
 import { startUptimeMonitoring, stopUptimeMonitoring } from './jobs/uptimeMonitoring.js'
 import { startUpdateCheck, stopUpdateCheck } from './jobs/updateCheck.js'
+import { startFleetReport, stopFleetReport } from './jobs/fleetReport.js'
 
 const { httpServer, io } = createApp()
 
@@ -29,6 +30,7 @@ httpServer.listen(PORT, () => {
   startUptimeMonitoring(io)
   startBamBuddySync()
   startUpdateCheck()
+  startFleetReport()
 })
 
 // Graceful shutdown (systemd stop / Ctrl-C): stop timers, close sockets and the
@@ -44,6 +46,7 @@ function shutdown(signal: string) {
   stopUptimeMonitoring()
   stopBamBuddySync()
   stopUpdateCheck()
+  stopFleetReport()
 
   // io.close() also closes the underlying HTTP server
   io.close(() => {
