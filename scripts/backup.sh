@@ -113,7 +113,7 @@ cat > "$BACKUP_CONTENT_DIR/backup_info.json" << EOF
 {
     "created_at": "$(date -Iseconds)",
     "hostname": "$(hostname)",
-    "dash_version": "1.0.0",
+    "dash_version": "$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$PROJECT_DIR/package.json" | head -n1)",
     "database_file": "$DB_FILE",
     "backup_name": "$BACKUP_NAME"
 }

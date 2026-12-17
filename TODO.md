@@ -79,7 +79,13 @@
 ## Infrastructure / DevOps
 
 - [x] **Over-the-air updates** — version/commit shown in the UI, periodic `git fetch` check with admin notification, "Update now" in Settings → System running `update.sh --unattended` (backup → reset → build into `dist.next` → swap → restart). Needs `KillMode=process` + a narrow sudoers rule; both installed by `deploy.sh` / a shell run of `update.sh`.
-- [x] **Feedback → upstream** — any user submits feature requests / bug reports; admins triage and forward to `UPSTREAM_REPO` (pre-filled GitHub issue page, or direct API when `GITHUB_TOKEN` is set).
+- [x] **Feedback → upstream** — any user submits feature requests / bug reports; admins triage and forward to the Dash project, a fork, or keep them local (switch on the Feedback page; pre-filled GitHub issue page, or direct API when `GITHUB_TOKEN` is set).
+- [x] **Sites** — machines live at a site, move between sites with a logged history; sidebar scope selector; per-site kiosk.
+- [x] **Telemetry & failures** — per-machine keys, `POST /api/telemetry`, stdlib Python agent, machine events, auto failure tickets, telemetry-aware uptime.
+- [x] **API tokens** — personal access tokens (read-only or not) for scripts and AI assistants.
+- [x] **Fleet sharing & hub** — opt-in reports from a customer instance to a vendor hub; Fleet page.
+- [x] **AI compatibility** — OpenAPI 3.1 at `/api/openapi.json`, guide at `/api/docs`, MCP server in `mcp/`, `CLAUDE.md`.
+- [x] **Integration test suite** — vitest against the real app (`npm test`); `scripts/tests/update-e2e.sh` for the update path.
 - [x] Production deployment script (Linux)
 - [x] Backup scripts (Windows & Linux)
 - [x] Restore script (supports both .tar.gz and .zip)
