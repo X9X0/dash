@@ -5,7 +5,8 @@
   "description": "Robot & 3D Printer Dashboard",
   "workspaces": [
     "client",
-    "server"
+    "server",
+    "mcp"
   ],
   "engines": {
     "node": ">=20"
@@ -21,9 +22,10 @@
     "db:push": "npm run db:push --workspace=server",
     "db:seed": "npm run db:seed --workspace=server",
     "db:studio": "npm run db:studio --workspace=server",
-    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
+    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client && npm run typecheck --workspace=mcp",
     "lint": "npm run lint --workspace=client",
-    "test": "npm run test --workspace=server"
+    "test": "npm run test --workspace=server",
+    "build:mcp": "npm run build --workspace=mcp"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
