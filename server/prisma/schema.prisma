@@ -26,6 +26,8 @@ model User {
   claimedMachines     Machine[]           @relation("MachineClaims")
   attachments         MachineAttachment[]
   machineStatusLogs   MachineStatusLog[]
+  feedback            Feedback[]          @relation("FeedbackAuthor")
+  forwardedFeedback   Feedback[]          @relation("FeedbackForwarder")
 
   @@map("users")
 }
@@ -290,4 +292,29 @@ model MachineAttachment {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("machine_attachments")
+}
+
+// Feature requests and bug reports submitted from the UI. Any signed-in user
+// can create one; only admins see the full list, triage it and decide whether
+// to forward an item upstream to the base repository (UPSTREAM_REPO).
+model Feedback {
+  id            String    @id @default(cuid())
+  userId        String?   @map("user_id") // null once the submitter's account is deleted
+  type          String    // feature, bug
+  title         String
+  description   String
+  status        String    @default("open") // open, under_review, planned, forwarded, done, declined
+  adminNote     String?   @map("admin_note") // internal; never shown to non-admins
+  context       String?   // JSON: { page, userAgent, version, commit } captured at submit time
+  upstreamUrl   String?   @map("upstream_url") // issue URL once forwarded to the base repo
+  forwardedAt   DateTime? @map("forwarded_at")
+  forwardedById String?   @map("forwarded_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  user        User? @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  forwardedBy User? @relation("FeedbackForwarder", fields: [forwardedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("feedback")
 }

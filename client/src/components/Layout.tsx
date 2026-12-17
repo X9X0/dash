@@ -17,6 +17,7 @@ import {
   Monitor,
   Printer,
   ExternalLink,
+  MessageSquarePlus,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './common'
@@ -42,6 +43,7 @@ const navItems: NavItem[] = [
   { label: 'Machines', href: '/machines', icon: <Cpu className="h-5 w-5" /> },
   { label: 'Jobs & Logs', href: '/logs', icon: <ClipboardList className="h-5 w-5" /> },
   { label: 'Maintenance', href: '/maintenance', icon: <Wrench className="h-5 w-5" /> },
+  { label: 'Feedback', href: '/feedback', icon: <MessageSquarePlus className="h-5 w-5" /> },
   { label: 'Users', href: '/users', icon: <Users className="h-5 w-5" />, roles: ['admin'] },
   { label: 'Machine Types', href: '/machine-types', icon: <Cpu className="h-5 w-5" />, roles: ['admin'] },
 ]

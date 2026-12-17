@@ -320,3 +320,50 @@ export interface UpdateStatusResponse {
   state: UpdateState | null
   log: string
 }
+
+// --- Feedback ---------------------------------------------------------------
+
+export type FeedbackType = 'feature' | 'bug'
+export type FeedbackStatus = 'open' | 'under_review' | 'planned' | 'forwarded' | 'done' | 'declined'
+
+export interface FeedbackContext {
+  page?: string
+  userAgent?: string
+  version?: string
+  commit?: string
+}
+
+export interface Feedback {
+  id: string
+  userId: string | null
+  user?: { id: string; name: string } | null
+  type: FeedbackType
+  title: string
+  description: string
+  status: FeedbackStatus
+  /** Present for admins only. */
+  adminNote?: string | null
+  context: FeedbackContext
+  upstreamUrl: string | null
+  forwardedAt: string | null
+  forwardedById: string | null
+  forwardedBy?: { id: string; name: string } | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ForwardPreview {
+  repo: string
+  mode: 'api' | 'manual'
+  labels: string[]
+  title: string
+  body: string
+  newIssueUrl: string
+}
+
+export interface ForwardResult {
+  mode: 'api' | 'manual'
+  repo: string
+  url: string
+  feedback?: Feedback
+}

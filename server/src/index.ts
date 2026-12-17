@@ -24,6 +24,7 @@ import { activityLogsRouter } from './routes/activityLogs.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { bambuddyRouter, startBamBuddySync, stopBamBuddySync } from './routes/bambuddy.js'
 import { systemRouter } from './routes/system.js'
+import { feedbackRouter } from './routes/feedback.js'
 import { setupSocket } from './socket/index.js'
 import { startAutoHourTracking, stopAutoHourTracking } from './jobs/autoHourTracking.js'
 import { startClaimExpiry, stopClaimExpiry } from './jobs/claimExpiry.js'
@@ -96,6 +97,7 @@ app.use('/api/activity-logs', activityLogsRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/bambuddy', bambuddyRouter)
 app.use('/api/system', systemRouter)
+app.use('/api/feedback', feedbackRouter)
 
 // Health check
 app.get('/api/health', (req, res) => {

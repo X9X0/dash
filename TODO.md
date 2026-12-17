@@ -79,6 +79,7 @@
 ## Infrastructure / DevOps
 
 - [x] **Over-the-air updates** — version/commit shown in the UI, periodic `git fetch` check with admin notification, "Update now" in Settings → System running `update.sh --unattended` (backup → reset → build into `dist.next` → swap → restart). Needs `KillMode=process` + a narrow sudoers rule; both installed by `deploy.sh` / a shell run of `update.sh`.
+- [x] **Feedback → upstream** — any user submits feature requests / bug reports; admins triage and forward to `UPSTREAM_REPO` (pre-filled GitHub issue page, or direct API when `GITHUB_TOKEN` is set).
 - [x] Production deployment script (Linux)
 - [x] Backup scripts (Windows & Linux)
 - [x] Restore script (supports both .tar.gz and .zip)

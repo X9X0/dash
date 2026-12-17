@@ -63,6 +63,7 @@ dash/
 - **Machines**: Add, edit, and monitor equipment
 - **Jobs & Logs**: Track job history and activity
 - **Maintenance**: Submit and manage repair requests
+- **Feedback**: Users request features and report bugs in-app; admins triage and can forward items to the upstream project
 - **Updates**: Admins see the running version, get notified when the repo has new commits, and can install updates from Settings → System
 - **Real-time**: WebSocket updates for live status changes
 
@@ -92,6 +93,9 @@ dash/
 - `POST /api/reservations` - Create reservation
 - `GET /api/maintenance` - List maintenance requests
 - `POST /api/maintenance` - Submit maintenance request
+- `GET /api/feedback` - Feedback (own items; admins see all)
+- `POST /api/feedback` - Submit a feature request or bug report
+- `POST /api/feedback/:id/forward` - Forward an item to the upstream repo (admin)
 - `GET /api/system/version` - Running version and commit
 - `GET /api/system/update-check` - Compare with origin (admin)
 - `POST /api/system/update` - Run the update script (admin)
@@ -290,6 +294,33 @@ npm run build
 
 ---
 
+## Feedback & Upstream Requests
+
+Every signed-in user, viewers included, can open **Feedback** in the sidebar to
+request a feature or report a bug. Submissions stay on your instance: they go
+to its administrators (who are notified in-app), never to the upstream project
+on their own. The page the user was on, their browser and the Dash version are
+attached so admins can reproduce bugs.
+
+Admins see the full queue, set a status (open, under review, planned,
+forwarded, done, declined; the submitter is notified of changes), keep an
+internal note, and decide per item whether to **Forward upstream** to the base
+repository's issue tracker (`UPSTREAM_REPO`, default `X9X0/dash`). The forward
+dialog shows the exact issue text, which never includes the submitter's name or
+email, and the admin can edit it before sending.
+
+- **Without configuration**, forwarding opens a pre-filled "new issue" page on
+  GitHub in the admin's browser. They submit it under their own GitHub account
+  and paste the issue link back so the item is marked as forwarded.
+- **With `GITHUB_TOKEN`** set in `server/.env` (a fine-grained token with
+  *Issues: read and write* on the upstream repo), the server creates the issue
+  itself and records the link.
+
+Users see the upstream issue link on their item once it is forwarded, so they
+can follow progress.
+
+---
+
 ## Backup
 
 Regular backups protect your data. Backups include the SQLite database, uploaded files, and configuration.
@@ -479,6 +510,8 @@ sudo systemctl start dash
 | `SLACK_WEBHOOK_URL` | Slack notifications (optional) | - |
 | `UPDATE_CHECK_HOURS` | How often the server fetches from origin to see whether new commits are available (admins are notified once per new commit). `0` disables the check | `6` |
 | `WEB_UPDATES` | Set to `false` to remove "Update now" from Settings → System; updates then happen only via `scripts/update.sh` | `true` |
+| `UPSTREAM_REPO` | GitHub `owner/repo` that admin-forwarded feedback is filed against | `X9X0/dash` |
+| `GITHUB_TOKEN` | Optional. With it, "Forward upstream" creates the issue from the server; without it, the admin's browser opens a pre-filled new-issue page instead | - |
 
 ### Client Environment Variables
 
