@@ -19,6 +19,7 @@ import {
 import { machineService } from '@/services/machines'
 import { useMachineStore } from '@/store/machineStore'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteStore } from '@/store/siteStore'
 import { categoryOrder } from '@/lib/machines'
 import { toDateInput } from '@/lib/dates'
 import api from '@/services/api'
@@ -30,6 +31,7 @@ export function MachineEdit() {
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'admin'
   const { machineTypes, updateMachine } = useMachineStore()
+  const sites = useSiteStore((s) => s.sites)
 
   const [machine, setMachine] = useState<Machine | null>(null)
   const [loading, setLoading] = useState(true)
@@ -41,6 +43,7 @@ export function MachineEdit() {
     typeId: '',
     model: '',
     location: '',
+    siteId: '',
     status: 'available' as MachineStatus,
     condition: 'functional' as MachineCondition,
     conditionNote: '',
@@ -92,6 +95,7 @@ export function MachineEdit() {
           typeId: machineData.typeId,
           model: machineData.model,
           location: machineData.location,
+          siteId: machineData.siteId ?? '',
           status: machineData.status,
           condition: machineData.condition || 'functional',
           conditionNote: machineData.conditionNote || '',
@@ -139,6 +143,7 @@ export function MachineEdit() {
         typeId: formData.typeId,
         model: formData.model,
         location: formData.location,
+        siteId: formData.siteId || null,
         status: formData.status,
         condition: formData.condition,
         conditionNote: formData.conditionNote || null,
@@ -287,6 +292,29 @@ export function MachineEdit() {
                   required
                 />
               </div>
+
+              {sites.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="site">Site</Label>
+                  <Select
+                    value={formData.siteId || '__none__'}
+                    onValueChange={(value) => setFormData({ ...formData, siteId: value === '__none__' ? '' : value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="No site" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">No site</SelectItem>
+                      {sites.map((site) => (
+                        <SelectItem key={site.id} value={site.id}>
+                          {site.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">Changing the site records a move in the activity log.</p>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>

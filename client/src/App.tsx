@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { Login, Register, Dashboard, Machines, MachineDetail, MachineEdit, Calendar, Maintenance, MaintenanceDetail, Logs, Kiosk, Users, Notifications, MachineTypes, Settings, Feedback } from './pages'
+import { Login, Register, Dashboard, Machines, MachineDetail, MachineEdit, Calendar, Maintenance, MaintenanceDetail, Logs, Kiosk, Users, Notifications, MachineTypes, Settings, Feedback, Sites } from './pages'
 import { Layout } from './components/Layout'
 import { useAuthStore } from './store/authStore'
 import { authService } from './services/auth'
@@ -190,6 +190,16 @@ function App() {
           <PrivateRoute>
             <Layout>
               <Feedback />
+            </Layout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/sites"
+        element={
+          <PrivateRoute>
+            <Layout>
+              <Sites />
             </Layout>
           </PrivateRoute>
         }

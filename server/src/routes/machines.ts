@@ -383,9 +383,30 @@ const createMachineSchema = z.object({
   alertEmails: z.string().nullable().optional(),
   alertAdmins: z.boolean().optional(),
   alertClaimer: z.boolean().optional(),
+  siteId: z.string().nullable().optional(),
 })
 
 const updateMachineSchema = createMachineSchema.partial()
+
+const transferSchema = z.object({
+  siteId: z.string().nullable(),
+  note: z.string().trim().max(500).optional(),
+})
+
+const siteSelect = { select: { id: true, name: true } } as const
+
+/** Activity-log entry for a site change; null when the site did not change. */
+async function describeTransfer(
+  fromSiteId: string | null,
+  toSiteId: string | null,
+  note?: string
+): Promise<string | null> {
+  if (fromSiteId === toSiteId) return null
+  const ids = [fromSiteId, toSiteId].filter((id): id is string => !!id)
+  const sites = ids.length ? await prisma.site.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []
+  const nameOf = (id: string | null) => (id ? sites.find((s) => s.id === id)?.name ?? 'unknown site' : 'no site')
+  return `Moved from ${nameOf(fromSiteId)} to ${nameOf(toSiteId)}${note ? `: ${note}` : ''}`
+}
 
 const updateStatusSchema = z.object({
   status: z.enum(['available', 'in_use', 'maintenance', 'offline']),
@@ -409,13 +430,17 @@ const addHoursSchema = z.object({
 // notes, alert email recipients, monitoring settings and IP addresses stay private.
 router.get('/public', async (req, res) => {
   try {
+    const siteId = typeof req.query.siteId === 'string' && req.query.siteId ? req.query.siteId : undefined
     const machines = await prisma.machine.findMany({
+      where: siteId ? { siteId } : undefined,
       select: {
         id: true,
         name: true,
         typeId: true,
         model: true,
         location: true,
+        siteId: true,
+        site: siteSelect,
         status: true,
         condition: true,
         statusNote: true,
@@ -441,9 +466,12 @@ router.get('/public', async (req, res) => {
 // Get all machines
 router.get('/', authenticate, async (req: AuthRequest, res) => {
   try {
+    const siteId = typeof req.query.siteId === 'string' && req.query.siteId ? req.query.siteId : undefined
     const machines = await prisma.machine.findMany({
+      where: siteId ? { siteId } : undefined,
       include: {
         type: true,
+        site: siteSelect,
         ips: true,
         customFields: true,
         claimedBy: { select: { id: true, name: true } },
@@ -465,6 +493,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res) => {
       where: { id },
       include: {
         type: true,
+        site: siteSelect,
         ips: true,
         customFields: true,
         claimedBy: { select: { id: true, name: true } },
@@ -514,9 +543,11 @@ router.post('/', authenticate, requireAdmin, async (req: AuthRequest, res) => {
         alertEmails: data.alertEmails || null,
         alertAdmins: data.alertAdmins ?? false,
         alertClaimer: data.alertClaimer ?? false,
+        siteId: data.siteId ?? null,
       },
       include: {
         type: true,
+        site: siteSelect,
         ips: true,
         customFields: true,
       },
@@ -537,6 +568,9 @@ router.post('/', authenticate, requireAdmin, async (req: AuthRequest, res) => {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ error: error.issues[0].message })
     }
+    if (isForeignKeyError(error)) {
+      return res.status(404).json({ error: 'Machine type or site not found' })
+    }
     console.error('Create machine error:', error)
     res.status(500).json({ error: 'Failed to create machine' })
   }
@@ -556,11 +590,15 @@ router.patch('/:id', authenticate, requireAdmin, async (req: AuthRequest, res) =
       updateData.hourMeter = round2(data.hourMeter)
     }
 
+    const before = data.siteId !== undefined ? await prisma.machine.findUnique({ where: { id }, select: { siteId: true } }) : null
+    const transfer = before ? await describeTransfer(before.siteId, data.siteId ?? null) : null
+
     const machine = await prisma.machine.update({
       where: { id },
       data: updateData,
       include: {
         type: true,
+        site: siteSelect,
         ips: true,
         customFields: true,
       },
@@ -575,6 +613,11 @@ router.patch('/:id', authenticate, requireAdmin, async (req: AuthRequest, res) =
         details: `Updated machine: ${machine.name}`,
       },
     })
+    if (transfer) {
+      await prisma.activityLog.create({
+        data: { machineId: machine.id, userId: req.user!.id, action: 'machine_transferred', details: transfer },
+      })
+    }
 
     // Emit socket event
     const io = req.app.get('io')
@@ -588,12 +631,55 @@ router.patch('/:id', authenticate, requireAdmin, async (req: AuthRequest, res) =
     if (isNotFoundError(error)) {
       return res.status(404).json({ error: 'Machine not found' })
     }
+    if (isForeignKeyError(error)) {
+      return res.status(404).json({ error: 'Machine type or site not found' })
+    }
     console.error('Update machine error:', error)
     res.status(500).json({ error: 'Failed to update machine' })
   }
 })
 
 // Update machine status
+// Move a machine to another site (or to none). Operators may do this because
+// moving equipment is day-to-day site work; the move is recorded in the
+// activity log with both site names.
+router.patch('/:id/site', authenticate, requireOperator, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string
+    const { siteId, note } = transferSchema.parse(req.body)
+
+    const existing = await prisma.machine.findUnique({ where: { id }, select: { id: true, name: true, siteId: true } })
+    if (!existing) return res.status(404).json({ error: 'Machine not found' })
+
+    if (siteId) {
+      const target = await prisma.site.findUnique({ where: { id: siteId }, select: { id: true } })
+      if (!target) return res.status(404).json({ error: 'Site not found' })
+    }
+
+    const details = await describeTransfer(existing.siteId, siteId, note)
+    const machine = await prisma.machine.update({
+      where: { id },
+      data: { siteId },
+      include: { type: true, site: siteSelect, ips: true, customFields: true, claimedBy: { select: { id: true, name: true } } },
+    })
+
+    if (details) {
+      await prisma.activityLog.create({
+        data: { machineId: id, userId: req.user!.id, action: 'machine_transferred', details },
+      })
+    }
+
+    const io = req.app.get('io')
+    io.emit('machine:update', machine)
+    res.json(machine)
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: error.issues[0].message })
+    if (isForeignKeyError(error)) return res.status(404).json({ error: 'Site not found' })
+    console.error('Transfer machine error:', error)
+    res.status(500).json({ error: 'Failed to move machine' })
+  }
+})
+
 router.patch('/:id/status', authenticate, requireOperator, async (req: AuthRequest, res) => {
   try {
     const id = req.params.id as string

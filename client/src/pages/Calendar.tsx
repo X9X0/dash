@@ -19,6 +19,7 @@ import { reservationService } from '@/services/reservations'
 import { machineService } from '@/services/machines'
 import { bambuddyService } from '@/services/bambuddy'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteFilter } from '@/store/siteStore'
 import { AddReservationDialog } from '@/components/calendar/AddReservationDialog'
 import type { Reservation, Machine } from '@/types'
 import type { BamBuddyPrinterStatus, BamBuddyQueueItem, BamBuddyPrintLogEntry } from '@/types/bambuddy'
@@ -38,8 +39,11 @@ export function Calendar() {
   const { user } = useAuthStore()
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
-  const [reservations, setReservations] = useState<Reservation[]>([])
-  const [machines, setMachines] = useState<Machine[]>([])
+  const { matches: inSite } = useSiteFilter()
+  const [allReservations, setReservations] = useState<Reservation[]>([])
+  const [allMachines, setMachines] = useState<Machine[]>([])
+  const machines = allMachines.filter((m) => inSite(m.siteId))
+  const reservations = allReservations.filter((r) => inSite(r.machine?.siteId ?? allMachines.find((m) => m.id === r.machineId)?.siteId))
   const [machineFilter, setMachineFilter] = useState<string>('all')
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [bbStatuses, setBbStatuses] = useState<Record<string, BamBuddyPrinterStatus>>({})

@@ -4,6 +4,7 @@ import { X, Loader2, Plus, Trash2 } from 'lucide-react'
 import { Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/common'
 import { machineService } from '@/services/machines'
 import { useMachineStore } from '@/store/machineStore'
+import { useSiteStore } from '@/store/siteStore'
 import { categoryOrder } from '@/lib/machines'
 import api from '@/services/api'
 import type { MachineType, MachineStatus } from '@/types'
@@ -21,6 +22,7 @@ interface AddMachineDialogProps {
 
 export function AddMachineDialog({ open, onOpenChange, machineTypes }: AddMachineDialogProps) {
   const { addMachine } = useMachineStore()
+  const sites = useSiteStore((s) => s.sites)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -34,6 +36,7 @@ export function AddMachineDialog({ open, onOpenChange, machineTypes }: AddMachin
     typeId: '',
     model: '',
     location: '',
+    siteId: '',
     status: 'available' as MachineStatus,
     hourMeter: 0,
     buildDate: '',
@@ -62,6 +65,7 @@ export function AddMachineDialog({ open, onOpenChange, machineTypes }: AddMachin
       typeId: '',
       model: '',
       location: '',
+      siteId: '',
       status: 'available',
       hourMeter: 0,
       buildDate: '',
@@ -80,6 +84,7 @@ export function AddMachineDialog({ open, onOpenChange, machineTypes }: AddMachin
       // Create the machine first
       const machine = await machineService.create({
         ...formData,
+        siteId: formData.siteId || null,
         hourMeter: Number(formData.hourMeter),
         buildDate: formData.buildDate || null,
         notes: formData.notes || null,
@@ -186,6 +191,28 @@ export function AddMachineDialog({ open, onOpenChange, machineTypes }: AddMachin
                   required
                 />
               </div>
+
+              {sites.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="site">Site</Label>
+                  <Select
+                    value={formData.siteId || '__none__'}
+                    onValueChange={(value) => setFormData({ ...formData, siteId: value === '__none__' ? '' : value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="No site" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">No site</SelectItem>
+                      {sites.map((site) => (
+                        <SelectItem key={site.id} value={site.id}>
+                          {site.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>

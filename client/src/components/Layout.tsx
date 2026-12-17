@@ -18,10 +18,13 @@ import {
   Printer,
   ExternalLink,
   MessageSquarePlus,
+  Building2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from './common'
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './common'
 import { useAuthStore } from '@/store/authStore'
+import { ALL_SITES, useSiteStore } from '@/store/siteStore'
+import { siteService } from '@/services/sites'
 import { bambuddyService } from '@/services/bambuddy'
 import { notificationService } from '@/services/notifications'
 import { systemService } from '@/services/system'
@@ -45,6 +48,7 @@ const navItems: NavItem[] = [
   { label: 'Maintenance', href: '/maintenance', icon: <Wrench className="h-5 w-5" /> },
   { label: 'Feedback', href: '/feedback', icon: <MessageSquarePlus className="h-5 w-5" /> },
   { label: 'Users', href: '/users', icon: <Users className="h-5 w-5" />, roles: ['admin'] },
+  { label: 'Sites', href: '/sites', icon: <Building2 className="h-5 w-5" />, roles: ['admin'] },
   { label: 'Machine Types', href: '/machine-types', icon: <Cpu className="h-5 w-5" />, roles: ['admin'] },
 ]
 
@@ -61,6 +65,7 @@ export function Layout({ children }: LayoutProps) {
   const { user, logout } = useAuthStore()
   const { unreadCount, setUnreadCount } = useNotificationStore()
   const { theme, setTheme } = useThemeStore()
+  const { sites, setSites, selectedSiteId, setSelectedSiteId } = useSiteStore()
 
   useEffect(() => {
     applyTheme(theme)
@@ -70,6 +75,11 @@ export function Layout({ children }: LayoutProps) {
     bambuddyService.getConfig().then(setBbConfig).catch(() => {})
     systemService.getVersion().then(setVersion).catch(() => {})
   }, [])
+
+  // Site list for the scope selector; refreshed when the Sites page changes it.
+  useEffect(() => {
+    siteService.getAll().then(setSites).catch(() => {})
+  }, [setSites])
 
   // Seed the bell badge; socket pushes keep it current from here on.
   useEffect(() => {
@@ -118,6 +128,25 @@ export function Layout({ children }: LayoutProps) {
                 <span>Dash</span>
               </Link>
             </div>
+
+            {sites.length > 0 && (
+              <div className="px-3 pt-3 shrink-0">
+                <Select value={selectedSiteId} onValueChange={setSelectedSiteId}>
+                  <SelectTrigger className="h-8 text-xs" title="Scope every page to one site">
+                    <Building2 className="h-3.5 w-3.5 mr-1.5 shrink-0 text-muted-foreground" />
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_SITES}>All sites</SelectItem>
+                    {sites.map((site) => (
+                      <SelectItem key={site.id} value={site.id}>
+                        {site.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <nav className="flex-1 flex flex-col gap-0.5 px-3 py-2 min-h-0">
               {filteredNavItems.map((item) => (

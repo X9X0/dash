@@ -4,6 +4,7 @@ import { format, parseISO } from 'date-fns'
 import { Button, Card, CardContent, Input, Badge, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/common'
 import { machineService } from '@/services/machines'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteFilter } from '@/store/siteStore'
 import api from '@/services/api'
 import { AddJobDialog } from '@/components/jobs/AddJobDialog'
 import type { ActivityLog, Job, Machine, JobStatus } from '@/types'
@@ -25,9 +26,12 @@ export function Logs() {
   const { user } = useAuthStore()
   const canEdit = user?.role === 'admin' || user?.role === 'operator'
   const [activeTab, setActiveTab] = useState<'jobs' | 'activity'>('jobs')
+  const { matches: inSite } = useSiteFilter()
   const [jobs, setJobs] = useState<Job[]>([])
   const [activities, setActivities] = useState<ActivityLog[]>([])
-  const [machines, setMachines] = useState<Machine[]>([])
+  const [allMachines, setMachines] = useState<Machine[]>([])
+  const machines = allMachines.filter((m) => inSite(m.siteId))
+  const machineInSite = (machineId: string) => inSite(allMachines.find((m) => m.id === machineId)?.siteId)
   const [searchQuery, setSearchQuery] = useState('')
   const [machineFilter, setMachineFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<string>('all')
@@ -63,7 +67,7 @@ export function Logs() {
       job.user?.name.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesMachine = machineFilter === 'all' || job.machineId === machineFilter
     const matchesStatus = statusFilter === 'all' || job.status === statusFilter
-    return matchesSearch && matchesMachine && matchesStatus
+    return matchesSearch && matchesMachine && matchesStatus && machineInSite(job.machineId)
   })
 
   const filteredActivities = activities.filter((activity) => {
@@ -72,7 +76,7 @@ export function Logs() {
       activity.machine?.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       activity.user?.name.toLowerCase().includes(searchQuery.toLowerCase())
     const matchesMachine = machineFilter === 'all' || activity.machineId === machineFilter
-    return matchesSearch && matchesMachine
+    return matchesSearch && matchesMachine && machineInSite(activity.machineId)
   })
 
   const exportToCSV = () => {

@@ -47,7 +47,7 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
     const requests = await prisma.maintenanceRequest.findMany({
       where,
       include: {
-        machine: { select: { id: true, name: true, location: true } },
+        machine: { select: { id: true, name: true, location: true, siteId: true } },
         user: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -125,7 +125,7 @@ router.post('/', authenticate, requireOperator, upload.array('photos', 5), async
         photos: photoPaths.length > 0 ? JSON.stringify(photoPaths) : null,
       },
       include: {
-        machine: { select: { id: true, name: true, location: true } },
+        machine: { select: { id: true, name: true, location: true, siteId: true } },
         user: { select: { id: true, name: true } },
       },
     })
@@ -191,7 +191,7 @@ router.patch('/:id', authenticate, requireOperator, upload.array('photos', 5), a
       where: { id },
       data: updateData,
       include: {
-        machine: { select: { id: true, name: true, location: true } },
+        machine: { select: { id: true, name: true, location: true, siteId: true } },
         user: { select: { id: true, name: true } },
       },
     })

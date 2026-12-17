@@ -7,6 +7,7 @@ import { maintenanceService } from '@/services/maintenance'
 import { machineService } from '@/services/machines'
 import { bambuddyService } from '@/services/bambuddy'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteFilter } from '@/store/siteStore'
 import { AddMaintenanceDialog } from '@/components/maintenance/AddMaintenanceDialog'
 import type { MaintenanceRequest, Machine, MaintenanceStatus, MaintenancePriority } from '@/types'
 import type { BamBuddyMaintenanceOverview, BamBuddyConfig } from '@/types/bambuddy'
@@ -33,8 +34,10 @@ const statusBadgeVariants: Record<MaintenanceStatus, 'default' | 'secondary' | '
 
 export function Maintenance() {
   const { user } = useAuthStore()
+  const { matches: inSite } = useSiteFilter()
   const [requests, setRequests] = useState<MaintenanceRequest[]>([])
-  const [machines, setMachines] = useState<Machine[]>([])
+  const [allMachines, setMachines] = useState<Machine[]>([])
+  const machines = allMachines.filter((m) => inSite(m.siteId))
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
   const [machineTypeFilter, setMachineTypeFilter] = useState<string>('all')
@@ -81,7 +84,8 @@ export function Maintenance() {
     const matchesStatus = statusFilter === 'all' || r.status === statusFilter
     const matchesPriority = priorityFilter === 'all' || r.priority === priorityFilter
     const matchesType = machineTypeFilter === 'all' || r.machine?.type?.name === machineTypeFilter
-    return matchesStatus && matchesPriority && matchesType
+    const matchesSite = inSite(r.machine?.siteId ?? allMachines.find((m) => m.id === r.machineId)?.siteId)
+    return matchesStatus && matchesPriority && matchesType && matchesSite
   })
 
   // Filter BamBuddy maintenance by type filter

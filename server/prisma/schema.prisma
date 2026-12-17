@@ -32,6 +32,21 @@ model User {
   @@map("users")
 }
 
+// A physical place where machines live (a lab, a venue, a customer's floor).
+// Machines can move between sites; each move is recorded in the activity log.
+model Site {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  address   String?
+  timezone  String?  // IANA name, informational
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  machines Machine[]
+
+  @@map("sites")
+}
+
 model MachineType {
   id           String  @id @default(cuid())
   name         String
@@ -80,9 +95,11 @@ model Machine {
   claimedById      String?   @map("claimed_by_id")
   claimedAt        DateTime? @map("claimed_at")
   claimExpiresAt   DateTime? @map("claim_expires_at")
+  siteId           String?   @map("site_id")
   createdAt        DateTime  @default(now()) @map("created_at")
 
   type         MachineType          @relation(fields: [typeId], references: [id])
+  site         Site?                @relation(fields: [siteId], references: [id], onDelete: SetNull)
   claimedBy    User?                @relation("MachineClaims", fields: [claimedById], references: [id], onDelete: SetNull)
   ips          MachineIP[]
   customFields MachineCustomField[]

@@ -27,6 +27,17 @@ export interface FieldSchema {
   required?: boolean
 }
 
+export interface Site {
+  id: string
+  name: string
+  address: string | null
+  timezone: string | null
+  notes: string | null
+  createdAt: string
+  /** Present on list/detail responses. */
+  machineCount?: number
+}
+
 export interface MachineIP {
   id: string
   machineId: string
@@ -72,6 +83,8 @@ export interface Machine {
   claimedBy?: { id: string; name: string } | null
   claimedAt: string | null
   claimExpiresAt: string | null
+  siteId: string | null
+  site?: { id: string; name: string } | null
   createdAt: string
   ips?: MachineIP[]
   customFields?: MachineCustomField[]

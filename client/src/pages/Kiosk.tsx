@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Cpu, Wifi, WifiOff, RefreshCw, Moon, Sun, LogIn, Timer, Rows3, Columns3 } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Cpu, Wifi, WifiOff, RefreshCw, Moon, Sun, LogIn, Timer, Rows3, Columns3, Building2 } from 'lucide-react'
 import { format } from 'date-fns'
 import api from '@/services/api'
 import { bambuddyService } from '@/services/bambuddy'
@@ -8,11 +8,16 @@ import { formatCountdown, categoryOrder, getMachineIcon } from '@/lib/machines'
 import { useThemeStore, applyTheme } from '@/store/themeStore'
 import { useKioskStore } from '@/store/kioskStore'
 import { useAuthStore } from '@/store/authStore'
-import type { Machine, PingStatus } from '@/types'
+import { siteService } from '@/services/sites'
+import type { Machine, PingStatus, Site } from '@/types'
 import type { BamBuddyPrinterStatus } from '@/types/bambuddy'
 
 export function Kiosk() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // /?site=<id> turns a display into a per-site kiosk (e.g. one screen per venue).
+  const siteParam = searchParams.get('site') || ''
+  const [sites, setSites] = useState<Pick<Site, 'id' | 'name'>[]>([])
   const { isAuthenticated } = useAuthStore()
   const [machines, setMachines] = useState<Machine[]>([])
   const [pingStatus, setPingStatus] = useState<Record<string, PingStatus>>({})
@@ -46,7 +51,9 @@ export function Kiosk() {
   const fetchData = async () => {
     try {
       // Fetch machines (public endpoint needed)
-      const { data: machinesData } = await api.get<Machine[]>('/machines/public')
+      const { data: machinesData } = await api.get<Machine[]>('/machines/public', {
+        params: siteParam ? { siteId: siteParam } : undefined,
+      })
       setMachines(machinesData)
 
       // Fetch ping status
@@ -87,7 +94,14 @@ export function Kiosk() {
     // Auto-refresh every 15 seconds
     const interval = setInterval(fetchData, 15000)
     return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData reads the current site param
+  }, [siteParam])
+
+  useEffect(() => {
+    siteService.getPublic().then(setSites).catch(() => {})
   }, [])
+
+  const currentSite = sites.find((s) => s.id === siteParam)
 
   const toggleTheme = () => {
     setTheme(theme === 'dark' ? 'light' : 'dark')
@@ -182,13 +196,30 @@ export function Kiosk() {
         <div className="flex items-center gap-4">
           <Cpu className="h-10 w-10 text-primary" />
           <div>
-            <h1 className="text-3xl font-bold">Machine Status</h1>
+            <h1 className="text-3xl font-bold">{currentSite ? `${currentSite.name} Status` : 'Machine Status'}</h1>
             <p className="text-muted-foreground">
               {readyCount} of {machines.length} machines ready
             </p>
           </div>
         </div>
         <div className="flex items-center gap-4">
+          {sites.length > 0 && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground" title="Show one site on this display">
+              <Building2 className="h-4 w-4" />
+              <select
+                value={siteParam}
+                onChange={(e) => setSearchParams(e.target.value ? { site: e.target.value } : {})}
+                className="rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+              >
+                <option value="">All sites</option>
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="text-right text-sm text-muted-foreground">
             <p>Last updated</p>
             <p className="font-mono">{format(lastUpdate, 'h:mm:ss a')}</p>

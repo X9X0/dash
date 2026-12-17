@@ -21,6 +21,7 @@ import { notificationsRouter } from './routes/notifications.js'
 import { bambuddyRouter } from './routes/bambuddy.js'
 import { systemRouter } from './routes/system.js'
 import { feedbackRouter } from './routes/feedback.js'
+import { sitesRouter } from './routes/sites.js'
 import { setupSocket } from './socket/index.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -101,6 +102,7 @@ export function createApp(): DashApp {
   app.use('/api/bambuddy', bambuddyRouter)
   app.use('/api/system', systemRouter)
   app.use('/api/feedback', feedbackRouter)
+  app.use('/api/sites', sitesRouter)
 
   // Health check
   app.get('/api/health', (req, res) => {

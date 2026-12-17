@@ -33,6 +33,7 @@ import {
   Thermometer,
   Layers,
   Camera,
+  Building2,
 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import {
@@ -57,6 +58,8 @@ import { formatDateOnly } from '@/lib/dates'
 import { formatCountdown, canClaim, canRelease } from '@/lib/machines'
 import { userService } from '@/services/users'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteStore } from '@/store/siteStore'
+import { siteService } from '@/services/sites'
 import api from '@/services/api'
 import { bambuddyService } from '@/services/bambuddy'
 import { ensureMediaToken } from '@/services/mediaToken'
@@ -125,6 +128,8 @@ export function MachineDetail() {
 
   const [machine, setMachine] = useState<MachineDetailData | null>(null)
   const [loading, setLoading] = useState(true)
+  const sites = useSiteStore((s) => s.sites)
+  const [movingSite, setMovingSite] = useState(false)
   const [pingResult, setPingResult] = useState<PingResult | null>(null)
   const [pinging, setPinging] = useState(false)
   const [serviceRecords, setServiceRecords] = useState<ServiceRecord[]>([])
@@ -512,6 +517,21 @@ export function MachineDetail() {
     }
   }
 
+  const handleMoveSite = async (value: string) => {
+    if (!machine) return
+    const siteId = value === '__none__' ? null : value
+    if ((machine.siteId ?? null) === siteId) return
+    setMovingSite(true)
+    try {
+      const updated = await siteService.moveMachine(machine.id, siteId)
+      setMachine((prev) => (prev ? { ...prev, siteId: updated.siteId, site: updated.site } : null))
+    } catch (error) {
+      console.error('Failed to move machine:', error)
+    } finally {
+      setMovingSite(false)
+    }
+  }
+
   const handleStatusChange = async (newStatus: MachineStatus) => {
     if (!machine) return
     setChangingStatus(true)
@@ -850,6 +870,31 @@ export function MachineDetail() {
                   <p className="font-medium">{machine.location}</p>
                 </div>
               </div>
+              {(sites.length > 0 || machine.site) && (
+                <div className="flex items-center gap-3">
+                  <Building2 className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex-1">
+                    <p className="text-sm text-muted-foreground">Site</p>
+                    {isOperator && sites.length > 0 ? (
+                      <Select value={machine.siteId ?? '__none__'} onValueChange={handleMoveSite} disabled={movingSite}>
+                        <SelectTrigger className="h-8 w-[200px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">No site</SelectItem>
+                          {sites.map((site) => (
+                            <SelectItem key={site.id} value={site.id}>
+                              {site.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <p className="font-medium">{machine.site?.name ?? 'No site'}</p>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="flex items-center gap-3">
                 <Clock className="h-4 w-4 text-muted-foreground" />
                 <div className="flex-1">

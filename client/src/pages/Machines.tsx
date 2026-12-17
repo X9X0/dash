@@ -3,6 +3,7 @@ import { Plus, Search, Filter, Loader2 } from 'lucide-react'
 import { Button, Card, CardContent, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/common'
 import { useMachineStore } from '@/store/machineStore'
 import { useAuthStore } from '@/store/authStore'
+import { useSiteFilter } from '@/store/siteStore'
 import { machineService } from '@/services/machines'
 import { bambuddyService } from '@/services/bambuddy'
 import { categoryOrder } from '@/lib/machines'
@@ -13,8 +14,10 @@ import type { PingStatus } from '@/types'
 import type { BamBuddyPrinterStatus } from '@/types/bambuddy'
 
 export function Machines() {
-  const { machines, setMachines, machineTypes, setMachineTypes, isLoading, setLoading } = useMachineStore()
+  const { machines: allMachines, setMachines, machineTypes, setMachineTypes, isLoading, setLoading } = useMachineStore()
   const { user } = useAuthStore()
+  const { matches: inSite } = useSiteFilter()
+  const machines = allMachines.filter((m) => inSite(m.siteId))
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [conditionFilter, setConditionFilter] = useState<string>('all')

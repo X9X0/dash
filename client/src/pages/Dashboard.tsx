@@ -10,16 +10,21 @@ import { maintenanceService } from '@/services/maintenance'
 import api from '@/services/api'
 import { bambuddyService } from '@/services/bambuddy'
 import { useDashboardStore } from '@/store/dashboardStore'
+import { useSiteFilter } from '@/store/siteStore'
 import { formatCountdown, categoryOrder, canClaim, canRelease } from '@/lib/machines'
 import type { Reservation, MaintenanceRequest, PingStatus } from '@/types'
 import type { BamBuddyPrinterStatus, BamBuddyQueueItem } from '@/types/bambuddy'
 import { format, isToday } from 'date-fns'
 
 export function Dashboard() {
-  const { machines, setMachines, updateMachine, isLoading, setLoading } = useMachineStore()
+  const { machines: allMachines, setMachines, updateMachine, isLoading, setLoading } = useMachineStore()
   const { user } = useAuthStore()
+  const { matches: inSite } = useSiteFilter()
+  // Everything on this page is scoped to the site picked in the sidebar.
+  const machines = allMachines.filter((m) => inSite(m.siteId))
   const [todayReservations, setTodayReservations] = useState<Reservation[]>([])
-  const [pendingMaintenance, setPendingMaintenance] = useState<MaintenanceRequest[]>([])
+  const [allPendingMaintenance, setPendingMaintenance] = useState<MaintenanceRequest[]>([])
+  const pendingMaintenance = allPendingMaintenance.filter((r) => inSite(r.machine?.siteId ?? allMachines.find((m) => m.id === r.machineId)?.siteId))
   const [pingStatus, setPingStatus] = useState<Record<string, PingStatus>>({})
   const [claimingMachineId, setClaimingMachineId] = useState<string | null>(null)
   const [releasingMachineId, setReleasingMachineId] = useState<string | null>(null)
