@@ -1,104 +1,114 @@
-# Dash - Robot & 3D Printer Dashboard
+# Dash
 
-A modular web dashboard for managing robots and 3D printers with reservation, tracking, logging, and real-time monitoring capabilities.
+**Self-hosted fleet dashboard for robots and 3D printers.** Track every machine's
+status, condition, hours and uptime across one or many sites; let the machines
+report in themselves; turn faults into tickets; schedule, claim and maintain;
+and update the whole thing from the browser. One SQLite file, one Node process,
+runs on anything from a Raspberry Pi to a VM.
 
-## Quick Start
+## Quickstart
 
-### Prerequisites
-- Node.js 20+
-- npm or yarn
+**Production (Linux with systemd), about five minutes:**
 
-### Installation
-
-1. Install dependencies:
 ```bash
+git clone https://github.com/X9X0/dash.git && cd dash
+chmod +x scripts/*.sh
+./scripts/deploy.sh            # add --nginx --domain=dash.example.com for a reverse proxy
+```
+
+Run it as the unprivileged user that should own the install (it calls `sudo`
+itself where needed). It installs Node 20 if missing, creates `server/.env`
+with a random secret, sets up the database, builds, and starts the `dash`
+service on port 3001. Then open `http://<server>:3001`, register the first
+account (it becomes admin), add your machines.
+
+**Development:**
+
+```bash
+git clone https://github.com/X9X0/dash.git && cd dash
 npm install
+cp server/.env.example server/.env
+npm run db:push && npm run db:seed     # seed creates admin@example.com / admin123 and sample machines
+npm run dev                             # client http://localhost:5173, API http://localhost:3001
 ```
 
-2. Initialize the database:
-```bash
-npm run db:push
-npm run db:seed
-```
+**After that:**
 
-3. Start the development servers:
-```bash
-npm run dev
-```
+- Updates: **Settings → System → Update now** (or `./scripts/update.sh --reset`). See [docs/UPDATES.md](docs/UPDATES.md).
+- Robots reporting in: issue a telemetry key on a machine's page and run the one-file [agent](agent/README.md), or post to the [documented format](docs/TELEMETRY.md).
+- Several locations: add **Sites** and scope the UI to one. See [docs/SITES.md](docs/SITES.md).
+- Backups: `./scripts/setup-backup.sh --daily`. See [Backup](#backup).
+- Windows: see [Production Deployment (Windows)](#production-deployment-windows).
 
-The application will be available at:
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:3001
+## Features
 
-### Default Login
-- Email: admin@example.com
-- Password: admin123
+- **Machines**: status, condition, hour meter, claims with countdown, IPs and ping, custom fields per type, attachments, service records, status history, uptime history with online/offline alerts (in-app and email)
+- **Sites**: machines live at a site and move between them with a logged history; the whole UI can be scoped to one site; per-site kiosk displays
+- **Telemetry**: machines report heartbeat, status, hours, metrics and faults with a per-machine key; a tiny stdlib-only Python agent collects system stats; silent machines go offline automatically
+- **Failures**: error/critical events notify admins and open failure tickets (one per fault code per day); operators log events by hand; a cross-fleet Events feed
+- **Maintenance & service**: requests with priorities, work logs and photos; service records with parts, cost and attachments
+- **Scheduling**: calendar reservations, jobs, claims
+- **Kiosk**: public wall display, per site if wanted
+- **Feedback**: any user requests features or reports bugs; admins triage and choose to forward to the Dash project, a fork, or nowhere
+- **Fleet sharing & hub**: a customer instance can opt in to send a fleet summary to the vendor's Dash, which shows every reporting instance on one Fleet page. Off by default, previewable, revocable
+- **Updates**: version and commit in the UI, notification when the repo has new commits, one-click update with backup, atomic build swap and restart
+- **API for people and AI**: personal access tokens (read-only or not), OpenAPI 3.1 at `/api/openapi.json`, a Markdown guide at `/api/docs`, and an MCP server for Claude
+- **Real-time**: Socket.IO pushes status, telemetry, events and notifications
+- **Optional**: Bambu Lab printer integration via BamBuddy, Slack/email notifications, nginx + HTTPS
 
-Change this password after first login. New users who register themselves get the read-only `viewer` role; promote them on the Users page (see `REGISTRATION_ROLE` / `ALLOW_REGISTRATION` in the configuration reference).
+## Documentation
+
+| Guide | What it covers |
+|-------|----------------|
+| [docs/UPDATES.md](docs/UPDATES.md) | Updating from the UI or shell, prerequisites, rollback |
+| [docs/TELEMETRY.md](docs/TELEMETRY.md) | Telemetry keys, the report format, events and failure tickets, online/offline rules |
+| [agent/README.md](agent/README.md) | Installing and configuring the telemetry agent |
+| [docs/SITES.md](docs/SITES.md) | Multi-site setups, moving machines, site-scoped UI and kiosk |
+| [docs/FEEDBACK.md](docs/FEEDBACK.md) | Feature requests and bug reports, triage, where forwarded items go |
+| [docs/FLEET.md](docs/FLEET.md) | Fleet sharing from an instance to a hub, and running a hub |
+| [docs/AI.md](docs/AI.md) | Using Dash from Claude and other assistants: tokens, OpenAPI, MCP |
+| [docs/API.md](docs/API.md) | API guide (also served at `/api/docs`) |
+| [scripts/README.md](scripts/README.md) | Deploy, update, backup and restore scripts |
+| [CLAUDE.md](CLAUDE.md) | Codebase guide for coding agents and contributors |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 
 ## Project Structure
 
 ```
 dash/
-├── client/                    # React frontend
-│   ├── src/
-│   │   ├── components/        # UI components
-│   │   ├── pages/             # Page components
-│   │   ├── services/          # API client
-│   │   ├── store/             # Zustand state
-│   │   └── types/             # TypeScript types
-├── server/                    # Node.js backend
-│   ├── src/
-│   │   ├── routes/            # API endpoints
-│   │   ├── middleware/        # Auth middleware
-│   │   └── socket/            # WebSocket handlers
-│   └── prisma/
-│       └── schema.prisma      # Database schema
+├── client/        React + TypeScript + Vite + Tailwind front end
+├── server/        Express + Prisma (SQLite) + Socket.IO API, background jobs, tests
+├── agent/         dash-agent.py telemetry agent, systemd unit, installer
+├── mcp/           Model Context Protocol server exposing the API as tools
+├── scripts/       deploy.sh, update.sh, backup.sh, restore.sh, setup-backup.sh
+├── nginx/         reverse proxy configs (HTTP and HTTPS template)
+└── docs/          feature guides
 ```
-
-## Features
-
-- **Dashboard**: Real-time machine status overview
-- **Calendar**: Reservation scheduling system
-- **Machines**: Add, edit, and monitor equipment
-- **Jobs & Logs**: Track job history and activity
-- **Maintenance**: Submit and manage repair requests
-- **Feedback**: Users request features and report bugs in-app; admins triage and can forward items to the upstream project
-- **Updates**: Admins see the running version, get notified when the repo has new commits, and can install updates from Settings → System
-- **Real-time**: WebSocket updates for live status changes
 
 ## Tech Stack
 
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS
-- **Backend**: Node.js, Express, TypeScript
-- **Database**: SQLite with Prisma ORM
-- **Real-time**: Socket.io
-- **Auth**: JWT with bcrypt
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Radix UI, Zustand
+- **Backend**: Node.js 20+, Express 5, TypeScript, Prisma ORM on SQLite, Socket.IO, Zod
+- **Tests**: Vitest integration suite against the real app (`npm test`)
+- **Agent**: Python 3 standard library only
+- **Auth**: JWT sessions, personal access tokens, bcrypt
 
 ## Available Scripts
 
 - `npm run dev` - Start both frontend and backend in development mode
 - `npm run build` - Build for production
+- `npm test` - Run the server integration tests
+- `npm run typecheck` / `npm run lint` - Type-check both workspaces / lint the client
 - `npm run db:push` - Push schema changes to database
 - `npm run db:seed` - Seed database with sample data
 - `npm run db:studio` - Open Prisma Studio
 
-## API Endpoints
+## API
 
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - Login
-- `GET /api/machines` - List machines
-- `POST /api/machines` - Create machine
-- `GET /api/reservations` - List reservations
-- `POST /api/reservations` - Create reservation
-- `GET /api/maintenance` - List maintenance requests
-- `POST /api/maintenance` - Submit maintenance request
-- `GET /api/feedback` - Feedback (own items; admins see all)
-- `POST /api/feedback` - Submit a feature request or bug report
-- `POST /api/feedback/:id/forward` - Forward an item to the upstream repo (admin)
-- `GET /api/system/version` - Running version and commit
-- `GET /api/system/update-check` - Compare with origin (admin)
-- `POST /api/system/update` - Run the update script (admin)
+Every feature is available over HTTP. Start at `GET /api/docs` (Markdown
+guide) and `GET /api/openapi.json` (OpenAPI 3.1) on your instance, or read
+[docs/API.md](docs/API.md). Authenticate with a session token or a personal
+access token from **Settings → API tokens**.
 
 ---
 
@@ -224,100 +234,20 @@ For production deployment on Linux servers, use the automated deployment script:
 
 ### Updating an Existing Installation
 
-#### From the web UI (Linux installs)
+Admins can update from the browser: **Settings → System → Update now** runs
+`scripts/update.sh --unattended` (backup, pull, build into `dist.next`, swap,
+restart) and shows progress and the log. From a shell:
 
-Admins get a notification when the repository has new commits (the server
-compares the checkout with `origin/<branch>` every `UPDATE_CHECK_HOURS`, 6 by
-default). **Settings → System** shows the installed version, the pending
-commits, and an **Update now** button that runs `scripts/update.sh --unattended`
-on the server:
-
-1. backs up the database and uploads with `scripts/backup.sh`
-2. fetches and hard-resets the checkout to `origin/<branch>` (local edits to tracked files are discarded, exactly like `--reset`)
-3. installs dependencies and applies schema changes (`prisma db push` refuses destructive changes in this mode, so a schema change that would lose data fails the update instead of dropping rows)
-4. builds server and client into `dist.next` and swaps them in only once both succeeded; the previous build is kept as `dist.prev`
-5. restarts the `dash` service
-
-Progress and the script's log are shown on the page; after the restart the
-page reconnects and asks for a reload. The outcome is also stored in
-`<data dir>/update-state.json`, so the last result is visible even for updates
-run from a shell.
-
-Two one-time prerequisites let the restart work when the script is started by
-the service user. `scripts/deploy.sh` sets them up on new installs; on an
-existing install, run `./scripts/update.sh` once from a shell and it adds them:
-
-- `KillMode=process` in `dash.service`, so `systemctl restart dash` stops only the node process and not the update script it launched
-- `/etc/sudoers.d/dash-update`, allowing the service user to run exactly `systemctl restart dash` without a password
-
-Until they are in place, "Update now" still builds the new version but tells
-you to restart the service by hand. Set `WEB_UPDATES=false` in `server/.env` to
-keep updates shell-only; the check and notification keep working. Installs
-that are not a git checkout (or not on Linux) see manual instructions instead
-of the button.
-
-#### Linux (shell)
 ```bash
-./scripts/update.sh [OPTIONS]
+./scripts/update.sh --reset       # production: discard local changes, follow origin
+./scripts/update.sh               # interactive: prompts if there are local changes
+./scripts/update.sh --help        # --stash, --branch <name>, --backup, --unattended
 ```
 
-**Options:**
-- `--reset` - Fetch from origin, then hard-reset the working tree to `origin/<branch>` (discarding local changes and commits; recommended for production servers)
-- `--stash` - Automatically stash changes without prompting
-- `--branch <name>` - Check out and update the given branch
-- `--backup` - Run `scripts/backup.sh` before applying schema changes
-- `--unattended` - What the web UI runs: implies `--reset --backup`, never prompts, and skips the system-package steps that need an interactive `sudo`
-- `--help` - Show help message
+Windows or no systemd: `git pull && npm install && npm run db:push && npm run build`, then restart the server.
 
-**Examples:**
-```bash
-# Interactive mode (prompts if there are local changes)
-./scripts/update.sh
-
-# Production mode (discards any local modifications)
-./scripts/update.sh --reset
-
-# Auto-stash mode (preserves changes, restores after update)
-./scripts/update.sh --stash
-```
-
-This will pull latest changes, install dependencies, apply schema changes (`prisma db push`), rebuild, and restart the service. Builds go into `dist.next` and are swapped in only when both succeed, so a failed build leaves the running version untouched. It also installs the mDNS/NetBIOS name-resolution packages (`avahi-daemon`, `libnss-mdns`, `winbind`) if they are missing and adds them to `/etc/nsswitch.conf`, and sets up the two prerequisites for web-triggered updates described above.
-
-#### Windows / Manual Update
-```bash
-git pull
-npm install
-npm run db:push
-npm run build
-# Restart the server
-```
-
----
-
-## Feedback & Upstream Requests
-
-Every signed-in user, viewers included, can open **Feedback** in the sidebar to
-request a feature or report a bug. Submissions stay on your instance: they go
-to its administrators (who are notified in-app), never to the upstream project
-on their own. The page the user was on, their browser and the Dash version are
-attached so admins can reproduce bugs.
-
-Admins see the full queue, set a status (open, under review, planned,
-forwarded, done, declined; the submitter is notified of changes), keep an
-internal note, and decide per item whether to **Forward upstream** to the base
-repository's issue tracker (`UPSTREAM_REPO`, default `X9X0/dash`). The forward
-dialog shows the exact issue text, which never includes the submitter's name or
-email, and the admin can edit it before sending.
-
-- **Without configuration**, forwarding opens a pre-filled "new issue" page on
-  GitHub in the admin's browser. They submit it under their own GitHub account
-  and paste the issue link back so the item is marked as forwarded.
-- **With `GITHUB_TOKEN`** set in `server/.env` (a fine-grained token with
-  *Issues: read and write* on the upstream repo), the server creates the issue
-  itself and records the link.
-
-Users see the upstream issue link on their item once it is forwarded, so they
-can follow progress.
+Details, prerequisites for the web-triggered restart, and rollback:
+[docs/UPDATES.md](docs/UPDATES.md).
 
 ---
 
@@ -569,6 +499,10 @@ taskkill /PID <PID> /F
 
 ## Additional Resources
 
-- **Detailed deployment scripts documentation:** See [scripts/README.md](scripts/README.md)
-- **Database schema:** See [server/prisma/schema.prisma](server/prisma/schema.prisma)
-- **Server configuration reference:** See [server/.env.example](server/.env.example)
+- **Feature guides:** [docs/](docs/) (updates, telemetry, sites, feedback, fleet sharing, AI, API)
+- **Deployment scripts:** [scripts/README.md](scripts/README.md)
+- **Telemetry agent:** [agent/README.md](agent/README.md)
+- **MCP server for Claude:** [mcp/README.md](mcp/README.md)
+- **Database schema:** [server/prisma/schema.prisma](server/prisma/schema.prisma)
+- **Server configuration reference:** [server/.env.example](server/.env.example)
+- **For contributors and coding agents:** [CLAUDE.md](CLAUDE.md)

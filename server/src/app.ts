@@ -27,6 +27,7 @@ import { eventsRouter } from './routes/events.js'
 import { settingsRouter } from './routes/settings.js'
 import { fleetRouter } from './routes/fleet.js'
 import { hubRouter } from './routes/hub.js'
+import { docsRouter } from './routes/docs.js'
 import { setupSocket } from './socket/index.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -113,6 +114,7 @@ export function createApp(): DashApp {
   app.use('/api/settings', settingsRouter)
   app.use('/api/fleet', fleetRouter)
   app.use('/api/hub', hubRouter)
+  app.use('/api', docsRouter)
 
   // Health check
   app.get('/api/health', (req, res) => {

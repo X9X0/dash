@@ -36,6 +36,7 @@ chmod +x scripts/*.sh
 | `backup.sh` | Linux | Create timestamped backup of database, uploads and config |
 | `restore.sh` | Linux | Restore from a backup file (`.tar.gz` or Windows `.zip`) |
 | `setup-backup.sh` | Linux | Configure automated daily backups |
+| `tests/update-e2e.sh` | Linux | End-to-end test of `update.sh --unattended` in a throwaway clone (slow; needs npm) |
 | `backup.bat` | Windows | Windows backup script (batch): database, uploads, config |
 | `backup.ps1` | Windows | Windows backup script (PowerShell): database, uploads, config |
 
