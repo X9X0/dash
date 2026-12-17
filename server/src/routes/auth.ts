@@ -2,10 +2,11 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
-import { authenticate, AuthRequest } from '../middleware/auth.js'
+import { authenticate, requireSession, AuthRequest } from '../middleware/auth.js'
 import { signAccessToken, signMediaToken, MEDIA_TOKEN_TTL_SECONDS } from '../lib/jwt.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
-import { isUniqueViolation } from '../lib/errors.js'
+import { isNotFoundError, isUniqueViolation } from '../lib/errors.js'
+import { generateApiToken } from '../lib/apiTokens.js'
 
 const router = Router()
 
@@ -124,6 +125,66 @@ router.get('/media-token', authenticate, (req: AuthRequest, res) => {
     token: signMediaToken(req.user!.id),
     expiresIn: MEDIA_TOKEN_TTL_SECONDS,
   })
+})
+
+// --- Personal access tokens ---------------------------------------------------
+// For scripts, integrations and AI assistants. Managed only from a logged-in
+// session (a token cannot mint more tokens). The plaintext is returned once.
+
+const createTokenSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(80),
+  readOnly: z.boolean().optional(),
+  /** Days until expiry; omit or null for a token that does not expire. */
+  expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
+})
+
+const tokenSelect = { id: true, name: true, prefix: true, readOnly: true, lastUsedAt: true, expiresAt: true, createdAt: true } as const
+
+router.get('/tokens', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const tokens = await prisma.apiToken.findMany({ where: { userId: req.user!.id }, select: tokenSelect, orderBy: { createdAt: 'desc' } })
+    res.json(tokens)
+  } catch (error) {
+    console.error('List tokens error:', error)
+    res.status(500).json({ error: 'Failed to list tokens' })
+  }
+})
+
+router.post('/tokens', authenticate, requireSession, async (req: AuthRequest, res) => {
+  try {
+    const data = createTokenSchema.parse(req.body)
+    const { token, hash, prefix } = generateApiToken()
+    const row = await prisma.apiToken.create({
+      data: {
+        userId: req.user!.id,
+        name: data.name,
+        tokenHash: hash,
+        prefix,
+        readOnly: data.readOnly ?? false,
+        expiresAt: data.expiresInDays ? new Date(Date.now() + data.expiresInDays * 24 * 60 * 60 * 1000) : null,
+      },
+      select: tokenSelect,
+    })
+    res.status(201).json({ ...row, token })
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: error.issues[0].message })
+    console.error('Create token error:', error)
+    res.status(500).json({ error: 'Failed to create token' })
+  }
+})
+
+router.delete('/tokens/:id', authenticate, requireSession, async (req: AuthRequest, res) => {
+  try {
+    const id = req.params.id as string
+    // Scoped delete: another user's token id is simply "not found".
+    const { count } = await prisma.apiToken.deleteMany({ where: { id, userId: req.user!.id } })
+    if (count === 0) return res.status(404).json({ error: 'Token not found' })
+    res.json({ success: true })
+  } catch (error) {
+    if (isNotFoundError(error)) return res.status(404).json({ error: 'Token not found' })
+    console.error('Delete token error:', error)
+    res.status(500).json({ error: 'Failed to revoke token' })
+  }
 })
 
 export { router as authRouter }

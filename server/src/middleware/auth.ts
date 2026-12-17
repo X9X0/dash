@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import { prisma } from '../lib/prisma.js'
 import { verifyToken } from '../lib/jwt.js'
-
+import { looksLikeApiToken, resolveApiToken } from '../lib/apiTokens.js'
 
 export interface AuthRequest extends Request {
   user?: {
@@ -10,6 +10,30 @@ export interface AuthRequest extends Request {
     name: string
     role: string
   }
+  /** How the request was authenticated: a login session or a personal access token. */
+  auth?: { kind: 'session' } | { kind: 'token'; tokenId: string; readOnly: boolean }
+}
+
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/**
+ * Personal access tokens (dpat_…) are accepted wherever a session token is.
+ * Returns true when the request was handled (authenticated or rejected).
+ */
+async function tryApiToken(req: AuthRequest, res: Response, token: string): Promise<boolean> {
+  if (!looksLikeApiToken(token)) return false
+  const resolved = await resolveApiToken(token)
+  if (!resolved) {
+    res.status(401).json({ error: 'Invalid or expired API token' })
+    return true
+  }
+  if (resolved.readOnly && !READ_METHODS.has(req.method)) {
+    res.status(403).json({ error: 'This API token is read-only' })
+    return true
+  }
+  req.user = resolved.user
+  req.auth = { kind: 'token', tokenId: resolved.tokenId, readOnly: resolved.readOnly }
+  return true
 }
 
 function bearerToken(req: Request): string | null {
@@ -39,6 +63,10 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       return res.status(401).json({ error: 'No token provided' })
     }
 
+    if (await tryApiToken(req, res, token)) {
+      return req.user ? next() : undefined
+    }
+
     const decoded = verifyToken(token)
     if (decoded.scope === 'media') {
       return res.status(401).json({ error: 'Invalid token' })
@@ -50,10 +78,19 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
     }
 
     req.user = user
+    req.auth = { kind: 'session' }
     next()
   } catch {
     return res.status(401).json({ error: 'Invalid token' })
   }
+}
+
+/** Refuses personal access tokens: for actions that must come from a logged-in person. */
+export const requireSession = (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (req.auth?.kind === 'token') {
+    return res.status(403).json({ error: 'This action requires a logged-in session, not an API token' })
+  }
+  next()
 }
 
 /**
@@ -71,6 +108,10 @@ export const authenticateMedia = async (req: AuthRequest, res: Response, next: N
       return res.status(401).json({ error: 'No token provided' })
     }
 
+    if (header && (await tryApiToken(req, res, header))) {
+      return req.user ? next() : undefined
+    }
+
     const decoded = verifyToken(token)
     // Only short-lived media tokens may travel in the URL.
     if (!header && decoded.scope !== 'media') {
@@ -83,6 +124,7 @@ export const authenticateMedia = async (req: AuthRequest, res: Response, next: N
     }
 
     req.user = user
+    req.auth = { kind: 'session' }
     next()
   } catch {
     return res.status(401).json({ error: 'Invalid token' })

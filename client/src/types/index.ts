@@ -413,3 +413,20 @@ export interface ForwardResult {
   url: string
   feedback?: Feedback
 }
+
+// --- Personal access tokens ---------------------------------------------------
+
+export interface ApiToken {
+  id: string
+  name: string
+  prefix: string
+  readOnly: boolean
+  lastUsedAt: string | null
+  expiresAt: string | null
+  createdAt: string
+}
+
+/** Returned once on creation: the plaintext token is never shown again. */
+export interface ApiTokenCreated extends ApiToken {
+  token: string
+}

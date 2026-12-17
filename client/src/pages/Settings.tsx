@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, User as UserIcon, Lock, Save, Server } from 'lucide-react'
+import { Loader2, User as UserIcon, Lock, Save, Server, KeyRound } from 'lucide-react'
 import {
   Button,
   Card,
@@ -13,17 +13,21 @@ import {
 import { useAuthStore } from '@/store/authStore'
 import api from '@/services/api'
 import { SystemUpdates } from '@/components/settings/SystemUpdates'
+import { ApiTokens } from '@/components/settings/ApiTokens'
 import type { User } from '@/types'
 
-type SettingsTab = 'profile' | 'password' | 'system'
+type SettingsTab = 'profile' | 'password' | 'tokens' | 'system'
 
 export function Settings() {
   const { user, setUser } = useAuthStore()
   const isAdmin = user?.role === 'admin'
   // Settings → System is linked from "update available" notifications.
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
-    isAdmin && new URLSearchParams(window.location.search).get('tab') === 'system' ? 'system' : 'profile'
-  )
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    if (tab === 'system' && isAdmin) return 'system'
+    if (tab === 'tokens') return 'tokens'
+    return 'profile'
+  })
 
   return (
     <div className="space-y-6">
@@ -55,6 +59,17 @@ export function Settings() {
           <Lock className="h-4 w-4" />
           Password
         </button>
+        <button
+          onClick={() => setActiveTab('tokens')}
+          className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${
+            activeTab === 'tokens'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <KeyRound className="h-4 w-4" />
+          API tokens
+        </button>
         {isAdmin && (
           <button
             onClick={() => setActiveTab('system')}
@@ -72,6 +87,7 @@ export function Settings() {
 
       {activeTab === 'profile' && user && <ProfileSettings user={user} onUpdate={setUser} />}
       {activeTab === 'password' && user && <PasswordSettings userId={user.id} />}
+      {activeTab === 'tokens' && <ApiTokens />}
       {activeTab === 'system' && isAdmin && <SystemUpdates />}
     </div>
   )
