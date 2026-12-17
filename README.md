@@ -63,6 +63,7 @@ dash/
 - **Machines**: Add, edit, and monitor equipment
 - **Jobs & Logs**: Track job history and activity
 - **Maintenance**: Submit and manage repair requests
+- **Updates**: Admins see the running version, get notified when the repo has new commits, and can install updates from Settings → System
 - **Real-time**: WebSocket updates for live status changes
 
 ## Tech Stack
@@ -91,6 +92,9 @@ dash/
 - `POST /api/reservations` - Create reservation
 - `GET /api/maintenance` - List maintenance requests
 - `POST /api/maintenance` - Submit maintenance request
+- `GET /api/system/version` - Running version and commit
+- `GET /api/system/update-check` - Compare with origin (admin)
+- `POST /api/system/update` - Run the update script (admin)
 
 ---
 
@@ -216,7 +220,39 @@ For production deployment on Linux servers, use the automated deployment script:
 
 ### Updating an Existing Installation
 
-#### Linux
+#### From the web UI (Linux installs)
+
+Admins get a notification when the repository has new commits (the server
+compares the checkout with `origin/<branch>` every `UPDATE_CHECK_HOURS`, 6 by
+default). **Settings → System** shows the installed version, the pending
+commits, and an **Update now** button that runs `scripts/update.sh --unattended`
+on the server:
+
+1. backs up the database and uploads with `scripts/backup.sh`
+2. fetches and hard-resets the checkout to `origin/<branch>` (local edits to tracked files are discarded, exactly like `--reset`)
+3. installs dependencies and applies schema changes (`prisma db push` refuses destructive changes in this mode, so a schema change that would lose data fails the update instead of dropping rows)
+4. builds server and client into `dist.next` and swaps them in only once both succeeded; the previous build is kept as `dist.prev`
+5. restarts the `dash` service
+
+Progress and the script's log are shown on the page; after the restart the
+page reconnects and asks for a reload. The outcome is also stored in
+`<data dir>/update-state.json`, so the last result is visible even for updates
+run from a shell.
+
+Two one-time prerequisites let the restart work when the script is started by
+the service user. `scripts/deploy.sh` sets them up on new installs; on an
+existing install, run `./scripts/update.sh` once from a shell and it adds them:
+
+- `KillMode=process` in `dash.service`, so `systemctl restart dash` stops only the node process and not the update script it launched
+- `/etc/sudoers.d/dash-update`, allowing the service user to run exactly `systemctl restart dash` without a password
+
+Until they are in place, "Update now" still builds the new version but tells
+you to restart the service by hand. Set `WEB_UPDATES=false` in `server/.env` to
+keep updates shell-only; the check and notification keep working. Installs
+that are not a git checkout (or not on Linux) see manual instructions instead
+of the button.
+
+#### Linux (shell)
 ```bash
 ./scripts/update.sh [OPTIONS]
 ```
@@ -225,6 +261,8 @@ For production deployment on Linux servers, use the automated deployment script:
 - `--reset` - Fetch from origin, then hard-reset the working tree to `origin/<branch>` (discarding local changes and commits; recommended for production servers)
 - `--stash` - Automatically stash changes without prompting
 - `--branch <name>` - Check out and update the given branch
+- `--backup` - Run `scripts/backup.sh` before applying schema changes
+- `--unattended` - What the web UI runs: implies `--reset --backup`, never prompts, and skips the system-package steps that need an interactive `sudo`
 - `--help` - Show help message
 
 **Examples:**
@@ -239,7 +277,7 @@ For production deployment on Linux servers, use the automated deployment script:
 ./scripts/update.sh --stash
 ```
 
-This will pull latest changes, install dependencies, apply schema changes (`prisma db push`), rebuild, and restart the service. It also installs the mDNS/NetBIOS name-resolution packages (`avahi-daemon`, `libnss-mdns`, `winbind`) if they are missing and adds them to `/etc/nsswitch.conf`.
+This will pull latest changes, install dependencies, apply schema changes (`prisma db push`), rebuild, and restart the service. Builds go into `dist.next` and are swapped in only when both succeed, so a failed build leaves the running version untouched. It also installs the mDNS/NetBIOS name-resolution packages (`avahi-daemon`, `libnss-mdns`, `winbind`) if they are missing and adds them to `/etc/nsswitch.conf`, and sets up the two prerequisites for web-triggered updates described above.
 
 #### Windows / Manual Update
 ```bash
@@ -439,6 +477,8 @@ sudo systemctl start dash
 | `SMTP_PASS` | Email password (optional) | - |
 | `SMTP_REQUIRE_TLS` | Set to `true` to refuse sending unless the SMTP server offers STARTTLS | `false` |
 | `SLACK_WEBHOOK_URL` | Slack notifications (optional) | - |
+| `UPDATE_CHECK_HOURS` | How often the server fetches from origin to see whether new commits are available (admins are notified once per new commit). `0` disables the check | `6` |
+| `WEB_UPDATES` | Set to `false` to remove "Update now" from Settings → System; updates then happen only via `scripts/update.sh` | `true` |
 
 ### Client Environment Variables
 

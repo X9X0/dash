@@ -32,7 +32,7 @@ chmod +x scripts/*.sh
 | Script | Platform | Purpose |
 |--------|----------|---------|
 | `deploy.sh` | Linux | Full deployment: installs Node, deps, builds, creates systemd service |
-| `update.sh` | Linux | Pull latest from git, rebuild, restart service |
+| `update.sh` | Linux | Pull latest from git, rebuild (atomic swap), restart service; `--unattended` is what the web UI runs |
 | `backup.sh` | Linux | Create timestamped backup of database, uploads and config |
 | `restore.sh` | Linux | Restore from a backup file (`.tar.gz` or Windows `.zip`) |
 | `setup-backup.sh` | Linux | Configure automated daily backups |
@@ -88,7 +88,20 @@ This will:
 - Rebuild client and server
 - Restart the service
 
-Options: `--reset`, `--stash`, `--branch <name>`, `--help`.
+Builds go into `server/dist.next` and `client/dist.next` and are swapped into place only once both succeed, so a failed build never leaves the running install without a front end; the previous build stays in `dist.prev` for a manual rollback. Progress is recorded in `<data dir>/update-state.json` (read by Settings → System in the web UI).
+
+Options: `--reset`, `--stash`, `--branch <name>`, `--backup`, `--unattended`, `--help`.
+
+### Updating from the web UI
+
+Admins can run the same update from **Settings → System** ("Update now"). The server launches `scripts/update.sh --unattended` as the service user: it implies `--reset --backup`, never prompts, skips the package-install steps that need an interactive `sudo`, and writes its log to `<data dir>/update.log`. For the final `systemctl restart dash` to work from there, two things must be in place; `deploy.sh` sets them up on new installs and a shell run of `update.sh` adds them to existing ones:
+
+| What | Why |
+|------|-----|
+| `KillMode=process` in `/etc/systemd/system/dash.service` | `systemctl restart dash` must kill only the node process, not the update script it launched (which lives in the same cgroup) |
+| `/etc/sudoers.d/dash-update` | Lets the service user run exactly `systemctl restart dash` (and `dash.service`) with `NOPASSWD`; nothing else |
+
+Without them, a web-started update still builds the new version and the UI says the service must be restarted by hand. `WEB_UPDATES=false` in `server/.env` removes the button altogether.
 
 ## Backup & Restore
 

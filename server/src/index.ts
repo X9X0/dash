@@ -23,10 +23,12 @@ import { serviceRecordsRouter } from './routes/serviceRecords.js'
 import { activityLogsRouter } from './routes/activityLogs.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { bambuddyRouter, startBamBuddySync, stopBamBuddySync } from './routes/bambuddy.js'
+import { systemRouter } from './routes/system.js'
 import { setupSocket } from './socket/index.js'
 import { startAutoHourTracking, stopAutoHourTracking } from './jobs/autoHourTracking.js'
 import { startClaimExpiry, stopClaimExpiry } from './jobs/claimExpiry.js'
 import { startUptimeMonitoring, stopUptimeMonitoring } from './jobs/uptimeMonitoring.js'
+import { startUpdateCheck, stopUpdateCheck } from './jobs/updateCheck.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -93,6 +95,7 @@ app.use('/api/service-records', serviceRecordsRouter)
 app.use('/api/activity-logs', activityLogsRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/bambuddy', bambuddyRouter)
+app.use('/api/system', systemRouter)
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -152,6 +155,7 @@ httpServer.listen(PORT, () => {
   startClaimExpiry(io)
   startUptimeMonitoring(io)
   startBamBuddySync()
+  startUpdateCheck()
 })
 
 // Graceful shutdown (systemd stop / Ctrl-C): stop timers, close sockets and the
@@ -166,6 +170,7 @@ function shutdown(signal: string) {
   stopClaimExpiry()
   stopUptimeMonitoring()
   stopBamBuddySync()
+  stopUpdateCheck()
 
   // io.close() also closes the underlying HTTP server
   io.close(() => {

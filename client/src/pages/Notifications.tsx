@@ -9,6 +9,7 @@ import {
   Wrench,
   Calendar,
   Info,
+  Download,
 } from 'lucide-react'
 import { Button, Card, CardContent, Badge } from '@/components/common'
 import { notificationService } from '@/services/notifications'
@@ -19,6 +20,8 @@ const notificationIcons: Record<string, React.ReactNode> = {
   maintenance: <Wrench className="h-5 w-5 text-yellow-500" />,
   alert: <AlertTriangle className="h-5 w-5 text-red-500" />,
   reservation: <Calendar className="h-5 w-5 text-blue-500" />,
+  critical_maintenance: <AlertTriangle className="h-5 w-5 text-red-500" />,
+  update_available: <Download className="h-5 w-5 text-green-500" />,
   info: <Info className="h-5 w-5 text-muted-foreground" />,
 }
 

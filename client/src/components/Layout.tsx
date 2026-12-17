@@ -23,7 +23,9 @@ import { Button } from './common'
 import { useAuthStore } from '@/store/authStore'
 import { bambuddyService } from '@/services/bambuddy'
 import { notificationService } from '@/services/notifications'
+import { systemService } from '@/services/system'
 import type { BamBuddyConfig } from '@/types/bambuddy'
+import type { VersionInfo } from '@/types'
 import { useNotificationStore } from '@/store/notificationStore'
 import { useThemeStore, applyTheme } from '@/store/themeStore'
 
@@ -51,6 +53,7 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [bbConfig, setBbConfig] = useState<BamBuddyConfig | null>(null)
+  const [version, setVersion] = useState<VersionInfo | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuthStore()
@@ -63,6 +66,7 @@ export function Layout({ children }: LayoutProps) {
 
   useEffect(() => {
     bambuddyService.getConfig().then(setBbConfig).catch(() => {})
+    systemService.getVersion().then(setVersion).catch(() => {})
   }, [])
 
   // Seed the bell badge; socket pushes keep it current from here on.
@@ -212,6 +216,15 @@ export function Layout({ children }: LayoutProps) {
                   <LogOut className="h-4 w-4" />
                 </Button>
               </div>
+              {version && (
+                <p
+                  className="mt-2 text-[10px] text-muted-foreground truncate"
+                  title={version.commitDate ? `Commit from ${new Date(version.commitDate).toLocaleString()}` : undefined}
+                >
+                  Dash v{version.version}
+                  {version.shortCommit && <span className="font-mono"> · {version.shortCommit}</span>}
+                </p>
+              )}
             </div>
           </div>
         </aside>

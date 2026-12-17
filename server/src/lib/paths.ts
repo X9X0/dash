@@ -1,5 +1,20 @@
 import { existsSync, mkdirSync } from 'fs'
-import { join, resolve } from 'path'
+import { dirname, join, resolve } from 'path'
+import { fileURLToPath } from 'url'
+
+/**
+ * Root of the checkout (the directory holding package.json, client/, server/,
+ * scripts/). This module lives at server/src/lib (dev) or server/dist/lib
+ * (built), so it is three levels up in both cases.
+ */
+export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+/**
+ * Runtime data directory: DASH_DATA_DIR when set (the deploy/update scripts set
+ * it), otherwise <project>/data. Holds the update log and state written by
+ * scripts/update.sh alongside the database, uploads and backups.
+ */
+export const dataDir = process.env.DASH_DATA_DIR ? resolve(process.env.DASH_DATA_DIR) : join(projectRoot, 'data')
 
 /**
  * Directory where uploaded files (photos, attachments) are stored and served
@@ -34,4 +49,5 @@ function resolveUploadsDir(): string {
 
 export const uploadsDir = resolveUploadsDir()
 mkdirSync(uploadsDir, { recursive: true })
+mkdirSync(dataDir, { recursive: true })
 console.log('Uploads directory:', uploadsDir)

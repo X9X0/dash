@@ -558,6 +558,10 @@ Environment=NODE_ENV=production
 ExecStart=$NODE_BIN "$PROJECT_DIR/server/dist/index.js"
 Restart=on-failure
 RestartSec=10
+# Only the node process is killed on stop/restart. An update started from the
+# web UI runs scripts/update.sh as a child of the server and must survive the
+# restart it requests at the end.
+KillMode=process
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=dash
@@ -575,6 +579,45 @@ EOF
     $SUDO systemctl enable dash
 
     log_success "Systemd service created and enabled"
+
+    install_update_sudoers
+}
+
+# Allow the service user to run exactly `systemctl restart dash` without a
+# password, so an update started from the web UI (Settings -> System) can
+# restart the service when it has finished building. Nothing else is granted.
+# NOTE: update.sh carries an equivalent ensure_web_update_prereqs function.
+install_update_sudoers() {
+    local SYSTEMCTL
+    SYSTEMCTL="$(command -v systemctl)"
+    local RULE_FILE="/etc/sudoers.d/dash-update"
+    local RULE_LINE="$SERVICE_USER ALL=(root) NOPASSWD: $SYSTEMCTL restart dash, $SYSTEMCTL restart dash.service"
+
+    if [ -f "$RULE_FILE" ] && grep -qxF "$RULE_LINE" "$RULE_FILE"; then
+        return 0
+    fi
+    if ! command -v visudo &>/dev/null; then
+        log_warn "visudo not found; web-started updates will build but not restart the service"
+        return 0
+    fi
+
+    log_info "Installing sudoers rule for web-started updates..."
+    local TMP
+    TMP="$(mktemp)"
+    cat > "$TMP" << EOF
+# Installed by Dash (scripts/deploy.sh / scripts/update.sh).
+# Lets the service user restart the dash service after an update started from
+# the web UI (Settings -> System -> Update now). Nothing else is permitted.
+Defaults:$SERVICE_USER !requiretty
+$RULE_LINE
+EOF
+    if visudo -cf "$TMP" > /dev/null; then
+        $SUDO install -m 0440 -o root -g root "$TMP" "$RULE_FILE"
+        log_success "Sudoers rule installed at $RULE_FILE"
+    else
+        log_warn "Generated sudoers rule failed validation; not installed"
+    fi
+    rm -f "$TMP"
 }
 
 # =============================================================================

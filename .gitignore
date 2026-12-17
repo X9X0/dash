@@ -5,6 +5,9 @@ node_modules/
 
 # Build outputs
 dist/
+# update.sh builds into dist.next and keeps the previous build as dist.prev
+dist.next/
+dist.prev/
 build/
 .next/
 out/

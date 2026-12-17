@@ -258,3 +258,65 @@ export interface RegisterData {
   password: string
   name: string
 }
+
+// --- System / updates -------------------------------------------------------
+
+export interface VersionInfo {
+  version: string
+  commit: string | null
+  shortCommit: string | null
+  branch: string | null
+  commitDate: string | null
+  nodeVersion: string
+  platform: string
+  startedAt: string
+}
+
+export interface UpstreamCommit {
+  hash: string
+  subject: string
+  date: string
+}
+
+export interface UpdateCheck {
+  supported: boolean
+  branch: string | null
+  currentCommit: string | null
+  latestCommit: string | null
+  behind: number
+  commits: UpstreamCommit[]
+  checkedAt: string
+  error: string | null
+}
+
+export type UpdateRunStatus = 'running' | 'restarting' | 'success' | 'failed'
+
+export interface UpdateState {
+  status: UpdateRunStatus
+  step: string
+  pid: number | null
+  triggeredBy: string
+  startedAt: string
+  finishedAt: string | null
+  fromCommit: string | null
+  toCommit: string | null
+  backupFile: string | null
+  restarted: boolean
+  error: string | null
+  inferred?: boolean
+}
+
+export interface UpdateCapability {
+  available: boolean
+  reasons: string[]
+  warnings: string[]
+  hasService: boolean
+  canRestart: boolean
+}
+
+export interface UpdateStatusResponse {
+  version: VersionInfo
+  capability: UpdateCapability
+  state: UpdateState | null
+  log: string
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, User as UserIcon, Lock, Save } from 'lucide-react'
+import { Loader2, User as UserIcon, Lock, Save, Server } from 'lucide-react'
 import {
   Button,
   Card,
@@ -12,11 +12,18 @@ import {
 } from '@/components/common'
 import { useAuthStore } from '@/store/authStore'
 import api from '@/services/api'
+import { SystemUpdates } from '@/components/settings/SystemUpdates'
 import type { User } from '@/types'
+
+type SettingsTab = 'profile' | 'password' | 'system'
 
 export function Settings() {
   const { user, setUser } = useAuthStore()
-  const [activeTab, setActiveTab] = useState<'profile' | 'password'>('profile')
+  const isAdmin = user?.role === 'admin'
+  // Settings → System is linked from "update available" notifications.
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    isAdmin && new URLSearchParams(window.location.search).get('tab') === 'system' ? 'system' : 'profile'
+  )
 
   return (
     <div className="space-y-6">
@@ -48,10 +55,24 @@ export function Settings() {
           <Lock className="h-4 w-4" />
           Password
         </button>
+        {isAdmin && (
+          <button
+            onClick={() => setActiveTab('system')}
+            className={`flex items-center gap-2 px-4 py-2 border-b-2 transition-colors ${
+              activeTab === 'system'
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Server className="h-4 w-4" />
+            System
+          </button>
+        )}
       </div>
 
       {activeTab === 'profile' && user && <ProfileSettings user={user} onUpdate={setUser} />}
       {activeTab === 'password' && user && <PasswordSettings userId={user.id} />}
+      {activeTab === 'system' && isAdmin && <SystemUpdates />}
     </div>
   )
 }
